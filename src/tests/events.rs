@@ -2,7 +2,7 @@
 
 use netlink_packet_core::{Emitable, NetlinkMessage, NetlinkPayload};
 
-use crate::AuditMessage;
+use crate::{AuditEventType, AuditMessage};
 
 use super::header;
 
@@ -11,7 +11,7 @@ fn test_event_syscall() {
     let expected = NetlinkMessage::new(
         header(280, 1300, 0, 0),
         NetlinkPayload::from(AuditMessage::Event((
-            1300,
+            AuditEventType::Syscall,
             String::from_utf8_lossy(&EVENT_SYSCALL_BYTES[16..]).into(),
         ))),
     );
@@ -32,7 +32,7 @@ fn test_event_path() {
     let expected = NetlinkMessage::new(
         header(183, 1302, 0, 0),
         NetlinkPayload::from(AuditMessage::Event((
-            1302,
+            AuditEventType::Path,
             String::from_utf8_lossy(&EVENT_PATH_BYTES[16..]).into(),
         ))),
     );
