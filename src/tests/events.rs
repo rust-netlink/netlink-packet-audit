@@ -2,7 +2,7 @@
 
 use netlink_packet_core::{Emitable, NetlinkMessage, NetlinkPayload};
 
-use crate::{AuditEventType, AuditMessage};
+use crate::{AuditEventType, AuditMessage, DefaultMessage};
 
 use super::header;
 
@@ -51,9 +51,9 @@ fn test_event_path() {
 fn test_event_other() {
     let expected = NetlinkMessage::new(
         header(245, 1106, 0, 0),
-        NetlinkPayload::from(AuditMessage::Other((
+        NetlinkPayload::from(AuditMessage::Other(DefaultMessage::new(
             1106,
-            String::from_utf8_lossy(&EVENT_OTHER_BYTES[16..]).into(),
+            EVENT_OTHER_BYTES[16..].to_vec(),
         ))),
     );
 
