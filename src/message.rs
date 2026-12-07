@@ -40,17 +40,17 @@ pub enum AuditMessage {
     /// `AUDIT_NETFILTER_PKT`, `AUDIT_NETFILTER_CFG`, `AUDIT_SECCOMP`,
     /// `AUDIT_PROCTITLE`, `AUDIT_FEATURE_CHANGE`, `AUDIT_REPLACE`,
     /// `AUDIT_KERN_MODULE`, `AUDIT_FANOTIFY`.
-    ///
-    /// The first element of the tuple is the event type, and the second is
-    /// the event data.
-    Event((AuditEventType, String)),
+    Event {
+        event_type: AuditEventType,
+        data: String,
+    },
     /// All the other messages are preserved as opaque messages.
     Other(DefaultMessage),
 }
 
 impl AuditMessage {
     pub fn is_event(&self) -> bool {
-        matches!(self, AuditMessage::Event(_))
+        matches!(self, AuditMessage::Event { .. })
     }
 
     pub fn is_get_status(&self) -> bool {
@@ -82,7 +82,7 @@ impl AuditMessage {
             ListRules(_) => AUDIT_LIST_RULES,
             AddRule(_) => AUDIT_ADD_RULE,
             DelRule(_) => AUDIT_DEL_RULE,
-            Event((event_type, _)) => (*event_type).into(),
+            Event { event_type, .. } => (*event_type).into(),
             Other(message) => message.message_type(),
         }
     }
@@ -99,7 +99,7 @@ impl Emitable for AuditMessage {
             DelRule(ref msg) => msg.emit(out),
             ListRules(Some(ref msg)) => msg.emit(out),
             ListRules(None) | GetStatus(None) => Ok(()),
-            Event((_, ref data)) => {
+            Event { data, .. } => {
                 out.extend_from_slice(data.as_bytes());
                 Ok(())
             }
@@ -144,7 +144,10 @@ impl ParseableParametrized<[u8], u16> for AuditMessage {
                 let data = parse_string(buf).context(
                     "failed to parse audit event data as a valid string",
                 )?;
-                Event((i.into(), data))
+                Event {
+                    event_type: i.into(),
+                    data,
+                }
             }
             i => Other(DefaultMessage::new(i, buf.to_vec())),
         };
