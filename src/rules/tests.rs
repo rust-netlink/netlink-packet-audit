@@ -3,8 +3,8 @@
 use netlink_packet_core::{DecodeErrorKind, Emitable, Parseable};
 
 use crate::rules::{
-    field::MAX_FIELDS, RuleAction, RuleField, RuleFieldFlags, RuleFlags,
-    RuleMessage, RuleSyscalls,
+    field::MAX_FIELDS, RuleAction, RuleField, RuleFieldFlags, RuleFilter,
+    RuleFlags, RuleMessage, RuleSyscalls,
 };
 
 const AUDIT_ARCH_X86_64: u32 = 0xC000_003E;
@@ -55,7 +55,7 @@ fn emit_rule_3() {
 #[test]
 fn saddr_fam_rule_round_trip() {
     let mut rule = RuleMessage::new();
-    rule.flags = RuleFlags::FilterExit;
+    rule.flags = RuleFlags::new(RuleFilter::Exit, false);
     rule.action = RuleAction::Always;
     rule.fields = vec![
         (RuleField::Arch(AUDIT_ARCH_X86_64), RuleFieldFlags::Equal),
@@ -366,7 +366,7 @@ fn invalid_utf8_rule_string_returns_error() {
 #[test]
 fn unknown_rule_field_round_trip() {
     let mut rule = RuleMessage::new();
-    rule.flags = RuleFlags::FilterExit;
+    rule.flags = RuleFlags::new(RuleFilter::Exit, false);
     rule.action = RuleAction::Always;
     rule.fields = vec![
         (RuleField::Pid(1), RuleFieldFlags::Equal),
@@ -390,7 +390,7 @@ fn unknown_rule_field_round_trip() {
 #[test]
 fn emit_too_many_fields_returns_error() {
     let mut rule = RuleMessage::new();
-    rule.flags = RuleFlags::FilterExit;
+    rule.flags = RuleFlags::new(RuleFilter::Exit, false);
     rule.action = RuleAction::Always;
     for _ in 0..=MAX_FIELDS {
         rule.fields.push((RuleField::Pid(1), RuleFieldFlags::Equal));
@@ -423,19 +423,18 @@ fn rule_field_flags_round_trip() {
 #[test]
 fn rule_flags_and_actions_round_trip() {
     let flags = [
-        (RuleFlags::FilterUser, 0),
-        (RuleFlags::FilterTask, 1),
-        (RuleFlags::FilterEntry, 2),
-        (RuleFlags::FilterWatch, 3),
-        (RuleFlags::FilterExit, 4),
-        (RuleFlags::FilterExclude, 5),
-        (RuleFlags::FilterType, 5),
-        (RuleFlags::FilterFs, 6),
-        (RuleFlags::FilterUringExit, 7),
-        (RuleFlags::NrFilters, 8),
-        (RuleFlags::FilterPrepend, 16),
-        (RuleFlags::Unset, 128),
-        (RuleFlags::from(99), 99),
+        (RuleFlags::new(RuleFilter::User, false), 0),
+        (RuleFlags::new(RuleFilter::Task, false), 1),
+        (RuleFlags::new(RuleFilter::Entry, false), 2),
+        (RuleFlags::new(RuleFilter::Watch, false), 3),
+        (RuleFlags::new(RuleFilter::Exit, false), 4),
+        (RuleFlags::new(RuleFilter::Exclude, false), 5),
+        (RuleFlags::new(RuleFilter::Fs, false), 6),
+        (RuleFlags::new(RuleFilter::UringExit, false), 7),
+        (RuleFlags::new(RuleFilter::Exit, true), 0x14),
+        (RuleFlags::new(RuleFilter::UringExit, true), 0x17),
+        (RuleFlags::new(RuleFilter::Unknown(128), false), 128),
+        (RuleFlags::new(RuleFilter::Unknown(99), false), 99),
     ];
     for (flag, raw) in flags {
         assert_eq!(u32::from(flag), raw);
@@ -452,22 +451,6 @@ fn rule_flags_and_actions_round_trip() {
         assert_eq!(u32::from(action), raw);
         assert_eq!(RuleAction::from(raw), action);
     }
-}
-
-#[test]
-fn rule_flags_prepend_is_composable() {
-    let flags = RuleFlags::FilterExit | RuleFlags::FilterPrepend;
-
-    assert_eq!(u32::from(flags), 0x14);
-    assert_eq!(RuleFlags::from(0x14), flags);
-    assert!(flags.is_prepend());
-    assert_eq!(flags.without_prepend(), RuleFlags::FilterExit);
-
-    let mut flags = RuleFlags::FilterUringExit;
-    flags |= RuleFlags::FilterPrepend;
-    assert_eq!(u32::from(flags), 0x17);
-    assert!(flags.is_prepend());
-    assert_eq!(flags.without_prepend(), RuleFlags::FilterUringExit);
 }
 
 #[test]
@@ -489,7 +472,7 @@ fn round_trip_captured_rules() {
 
 fn big_rule() -> RuleMessage {
     RuleMessage {
-        flags: RuleFlags::FilterExit,
+        flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
         fields: vec![
             (RuleField::Pid(1), RuleFieldFlags::Equal),
@@ -546,7 +529,7 @@ fn big_rule() -> RuleMessage {
 
 fn dir_rule() -> RuleMessage {
     RuleMessage {
-        flags: RuleFlags::FilterExit,
+        flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
         fields: vec![(RuleField::Dir("/tmp".into()), RuleFieldFlags::Equal)],
         syscalls: watch_syscalls(),
@@ -555,7 +538,7 @@ fn dir_rule() -> RuleMessage {
 
 fn msgtype_rule() -> RuleMessage {
     RuleMessage {
-        flags: RuleFlags::FilterUser,
+        flags: RuleFlags::new(RuleFilter::User, false),
         action: RuleAction::Always,
         fields: vec![(RuleField::Msgtype(1300), RuleFieldFlags::Equal)],
         syscalls: watch_syscalls(),
@@ -564,7 +547,7 @@ fn msgtype_rule() -> RuleMessage {
 
 fn fstype_rule() -> RuleMessage {
     RuleMessage {
-        flags: RuleFlags::FilterFs,
+        flags: RuleFlags::new(RuleFilter::Fs, false),
         action: RuleAction::Always,
         fields: vec![(RuleField::Fstype(14), RuleFieldFlags::Equal)],
         syscalls: watch_syscalls(),
@@ -584,7 +567,7 @@ fn watch_syscalls() -> RuleSyscalls {
 fn m1() -> RuleMessage {
     // -w /etc/passwd -p rwxa
     RuleMessage {
-        flags: RuleFlags::FilterExit,
+        flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
         fields: vec![
             (
@@ -600,7 +583,7 @@ fn m1() -> RuleMessage {
 fn m2() -> RuleMessage {
     // -w /etc/passwd -p rwxa -k mykey
     RuleMessage {
-        flags: RuleFlags::FilterExit,
+        flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
         fields: vec![
             (
@@ -619,7 +602,7 @@ fn m3() -> RuleMessage {
     let mut syscalls = RuleSyscalls::new_zeroed();
     syscalls.set(135);
     RuleMessage {
-        flags: RuleFlags::FilterExit,
+        flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
         fields: vec![
             (RuleField::Arch(AUDIT_ARCH_X86_64), RuleFieldFlags::Equal),
