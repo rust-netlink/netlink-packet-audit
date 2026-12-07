@@ -67,7 +67,7 @@ const STATUS_MESSAGE_LEN: usize = 44;
 )]
 #[non_exhaustive]
 #[repr(C, packed)]
-pub struct StatusMessageBuffer {
+pub(crate) struct StatusMessageBuffer {
     mask: u32,
     enabled: u32,
     failure: u32,

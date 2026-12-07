@@ -11,7 +11,6 @@ mod syscalls;
 mod tests;
 
 pub use self::action::RuleAction;
-pub use self::buffer::RuleMessageBuffer;
 pub use self::field::{RuleField, RuleFieldFlags};
 pub use self::flags::RuleFlags;
 pub use self::rule::RuleMessage;
