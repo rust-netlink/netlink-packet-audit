@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+use bitflags::bitflags;
 use netlink_packet_core::DecodeError;
 
 pub(crate) const MAX_FIELDS: usize = 64;
@@ -60,6 +61,120 @@ const AUDIT_BIT_TEST: u32 = AUDIT_BIT_MASK | AUDIT_EQUAL;
 const AUDIT_LESS_THAN_OR_EQUAL: u32 = AUDIT_LESS_THAN | AUDIT_EQUAL;
 const AUDIT_GREATER_THAN_OR_EQUAL: u32 = AUDIT_GREATER_THAN | AUDIT_EQUAL;
 
+const AUDIT_PERM_EXEC: u32 = 1;
+const AUDIT_PERM_WRITE: u32 = 2;
+const AUDIT_PERM_READ: u32 = 4;
+const AUDIT_PERM_ATTR: u32 = 8;
+
+bitflags! {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+    #[non_exhaustive]
+    pub struct AuditPermissions: u32 {
+        const Execute = AUDIT_PERM_EXEC;
+        const Write = AUDIT_PERM_WRITE;
+        const Read = AUDIT_PERM_READ;
+        const Attribute = AUDIT_PERM_ATTR;
+        const _ = !0;
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
+#[non_exhaustive]
+pub enum AuditFieldCompare {
+    UidToObjUid,
+    GidToObjGid,
+    EuidToObjUid,
+    EgidToObjGid,
+    AuidToObjUid,
+    SuidToObjUid,
+    SgidToObjGid,
+    FsuidToObjUid,
+    FsgidToObjGid,
+    UidToAuid,
+    UidToEuid,
+    UidToFsuid,
+    UidToSuid,
+    AuidToFsuid,
+    AuidToSuid,
+    AuidToEuid,
+    EuidToSuid,
+    EuidToFsuid,
+    SuidToFsuid,
+    GidToEgid,
+    GidToFsgid,
+    GidToSgid,
+    EgidToFsgid,
+    EgidToSgid,
+    SgidToFsgid,
+    Unknown(u32),
+}
+
+impl From<u32> for AuditFieldCompare {
+    fn from(value: u32) -> Self {
+        match value {
+            1 => Self::UidToObjUid,
+            2 => Self::GidToObjGid,
+            3 => Self::EuidToObjUid,
+            4 => Self::EgidToObjGid,
+            5 => Self::AuidToObjUid,
+            6 => Self::SuidToObjUid,
+            7 => Self::SgidToObjGid,
+            8 => Self::FsuidToObjUid,
+            9 => Self::FsgidToObjGid,
+            10 => Self::UidToAuid,
+            11 => Self::UidToEuid,
+            12 => Self::UidToFsuid,
+            13 => Self::UidToSuid,
+            14 => Self::AuidToFsuid,
+            15 => Self::AuidToSuid,
+            16 => Self::AuidToEuid,
+            17 => Self::EuidToSuid,
+            18 => Self::EuidToFsuid,
+            19 => Self::SuidToFsuid,
+            20 => Self::GidToEgid,
+            21 => Self::GidToFsgid,
+            22 => Self::GidToSgid,
+            23 => Self::EgidToFsgid,
+            24 => Self::EgidToSgid,
+            25 => Self::SgidToFsgid,
+            value => Self::Unknown(value),
+        }
+    }
+}
+
+impl From<AuditFieldCompare> for u32 {
+    fn from(value: AuditFieldCompare) -> Self {
+        match value {
+            AuditFieldCompare::UidToObjUid => 1,
+            AuditFieldCompare::GidToObjGid => 2,
+            AuditFieldCompare::EuidToObjUid => 3,
+            AuditFieldCompare::EgidToObjGid => 4,
+            AuditFieldCompare::AuidToObjUid => 5,
+            AuditFieldCompare::SuidToObjUid => 6,
+            AuditFieldCompare::SgidToObjGid => 7,
+            AuditFieldCompare::FsuidToObjUid => 8,
+            AuditFieldCompare::FsgidToObjGid => 9,
+            AuditFieldCompare::UidToAuid => 10,
+            AuditFieldCompare::UidToEuid => 11,
+            AuditFieldCompare::UidToFsuid => 12,
+            AuditFieldCompare::UidToSuid => 13,
+            AuditFieldCompare::AuidToFsuid => 14,
+            AuditFieldCompare::AuidToSuid => 15,
+            AuditFieldCompare::AuidToEuid => 16,
+            AuditFieldCompare::EuidToSuid => 17,
+            AuditFieldCompare::EuidToFsuid => 18,
+            AuditFieldCompare::SuidToFsuid => 19,
+            AuditFieldCompare::GidToEgid => 20,
+            AuditFieldCompare::GidToFsgid => 21,
+            AuditFieldCompare::GidToSgid => 22,
+            AuditFieldCompare::EgidToFsgid => 23,
+            AuditFieldCompare::EgidToSgid => 24,
+            AuditFieldCompare::SgidToFsgid => 25,
+            AuditFieldCompare::Unknown(value) => value,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub enum RuleField {
@@ -77,19 +192,19 @@ pub enum RuleField {
     Arch(u32),
     Msgtype(u32),
     Ppid(u32),
-    LoginuidSet(u32),
+    LoginuidSet(bool),
     Sessionid(u32),
     Fstype(u32),
     Devmajor(u32),
     Devminor(u32),
     Inode(u32),
-    Exit(u32),
-    Success(u32),
-    Perm(u32),
+    Exit(i32),
+    Success(bool),
+    Perm(AuditPermissions),
     Filetype(u32),
     ObjUid(u32),
     ObjGid(u32),
-    FieldCompare(u32),
+    FieldCompare(AuditFieldCompare),
     Exe(String),
     SaddrFam(u32),
     Arg0(u32),
@@ -176,12 +291,16 @@ impl RuleField {
             Pid(value) | Uid(value) | Euid(value) | Suid(value)
             | Fsuid(value) | Gid(value) | Egid(value) | Sgid(value)
             | Fsgid(value) | Loginuid(value) | Pers(value) | Arch(value)
-            | Msgtype(value) | Ppid(value) | LoginuidSet(value)
-            | Sessionid(value) | Fstype(value) | Devmajor(value)
-            | Devminor(value) | Inode(value) | Exit(value) | Success(value)
-            | Perm(value) | Filetype(value) | ObjUid(value) | ObjGid(value)
-            | FieldCompare(value) | SaddrFam(value) | Arg0(value)
-            | Arg1(value) | Arg2(value) | Arg3(value) => *value,
+            | Msgtype(value) | Ppid(value) | Sessionid(value)
+            | Fstype(value) | Devmajor(value) | Devminor(value)
+            | Inode(value) | Filetype(value) | ObjUid(value)
+            | ObjGid(value) | SaddrFam(value) | Arg0(value) | Arg1(value)
+            | Arg2(value) | Arg3(value) => *value,
+            LoginuidSet(value) => u32::from(*value),
+            Exit(value) => *value as u32,
+            Success(value) => u32::from(*value),
+            Perm(value) => value.bits(),
+            FieldCompare(value) => (*value).into(),
             Watch(_) | Dir(_) | Filterkey(_) | SubjUser(_) | SubjRole(_)
             | SubjType(_) | SubjSen(_) | SubjClr(_) | ObjUser(_)
             | ObjRole(_) | ObjType(_) | ObjLevLow(_) | ObjLevHigh(_)
@@ -243,19 +362,19 @@ impl RuleField {
             AUDIT_ARCH => Arch(value),
             AUDIT_MSGTYPE => Msgtype(value),
             AUDIT_PPID => Ppid(value),
-            AUDIT_LOGINUID_SET => LoginuidSet(value),
+            AUDIT_LOGINUID_SET => LoginuidSet(value != 0),
             AUDIT_SESSIONID => Sessionid(value),
             AUDIT_FSTYPE => Fstype(value),
             AUDIT_DEVMAJOR => Devmajor(value),
             AUDIT_DEVMINOR => Devminor(value),
             AUDIT_INODE => Inode(value),
-            AUDIT_EXIT => Exit(value),
-            AUDIT_SUCCESS => Success(value),
-            AUDIT_PERM => Perm(value),
+            AUDIT_EXIT => Exit(value as i32),
+            AUDIT_SUCCESS => Success(value != 0),
+            AUDIT_PERM => Perm(AuditPermissions::from_bits_retain(value)),
             AUDIT_FILETYPE => Filetype(value),
             AUDIT_OBJ_UID => ObjUid(value),
             AUDIT_OBJ_GID => ObjGid(value),
-            AUDIT_FIELD_COMPARE => FieldCompare(value),
+            AUDIT_FIELD_COMPARE => FieldCompare(value.into()),
             AUDIT_EXE => Exe(string),
             AUDIT_SADDR_FAM => SaddrFam(value),
             AUDIT_ARG0 => Arg0(value),

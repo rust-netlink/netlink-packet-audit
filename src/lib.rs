@@ -12,8 +12,8 @@ pub use self::default::DefaultMessage;
 pub use self::event::AuditEventType;
 pub use self::message::AuditMessage;
 pub use self::rules::{
-    RuleAction, RuleField, RuleFieldFlags, RuleFilter, RuleFlags, RuleMessage,
-    RuleSyscalls, RuleSyscallsIter,
+    AuditFieldCompare, AuditPermissions, RuleAction, RuleField, RuleFieldFlags,
+    RuleFilter, RuleFlags, RuleMessage, RuleSyscalls, RuleSyscallsIter,
 };
 pub use self::status::{
     AuditFailureAction, AuditFeatureBitmap, AuditState, AuditStatus,
