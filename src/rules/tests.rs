@@ -379,28 +379,16 @@ fn unknown_rule_field_round_trip() {
 }
 
 #[test]
-fn emit_truncates_too_many_fields() {
+fn emit_too_many_fields_returns_error() {
     let mut rule = RuleMessage::new();
     rule.flags = RuleFlags::FilterExit;
     rule.action = RuleAction::Always;
-    for _ in 0..MAX_FIELDS {
+    for _ in 0..=MAX_FIELDS {
         rule.fields.push((RuleField::Pid(1), RuleFieldFlags::Equal));
     }
-    rule.fields.push((
-        RuleField::Filterkey("ignored".into()),
-        RuleFieldFlags::Equal,
-    ));
 
-    let mut buf = Vec::new();
-    rule.emit(&mut buf).unwrap();
-
-    let mut empty_buf = Vec::new();
-    RuleMessage::new().emit(&mut empty_buf).unwrap();
-    assert_eq!(buf.len(), empty_buf.len());
-
-    let parsed = RuleMessage::parse(&buf).unwrap();
-    assert_eq!(parsed.fields.len(), MAX_FIELDS);
-    assert_eq!(parsed.fields.as_slice(), &rule.fields[..MAX_FIELDS]);
+    let error = rule.emit(&mut Vec::new()).unwrap_err();
+    assert!(error.is_too_large(), "unexpected error: {error}");
 }
 
 #[test]
