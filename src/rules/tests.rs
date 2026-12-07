@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{Emitable, Parseable};
+use netlink_packet_core::{DecodeErrorKind, Emitable, Parseable};
 
 use crate::rules::{
     field::MAX_FIELDS, RuleAction, RuleField, RuleFieldFlags, RuleFlags,
@@ -353,6 +353,15 @@ const M3_BYTES: [u8; 1046] = [
     0x00, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x62, 0x79, 0x70, 0x61,
     0x73, 0x73,
 ];
+
+#[test]
+fn invalid_utf8_rule_string_returns_error() {
+    let mut payload = M3_BYTES.to_vec();
+    *payload.last_mut().unwrap() = 0xff;
+
+    let error = RuleMessage::parse(&payload).unwrap_err();
+    assert_eq!(error.kind(), DecodeErrorKind::InvalidUtf8);
+}
 
 #[test]
 fn unknown_rule_field_round_trip() {
