@@ -10,9 +10,8 @@ pub(crate) const BITMASK_SIZE: usize = 64;
 const BITMASK_BYTE_LEN: usize = BITMASK_SIZE * 4;
 const BITMASK_BIT_LEN: u32 = BITMASK_SIZE as u32 * 32;
 
-// FIXME: I'm not 100% sure this implementation is correct wrt to endianness.
 impl RuleSyscalls {
-    // FIXME: this should be a TryFrom when it stabilized...
+    /// Parse the native-endian syscall bitmask payload.
     pub fn from_slice(slice: &[u8]) -> Result<Self, DecodeError> {
         if slice.len() != BITMASK_BYTE_LEN {
             return Err(DecodeError::from(format!(
@@ -22,10 +21,8 @@ impl RuleSyscalls {
             )));
         }
         let mut mask = RuleSyscalls::new_zeroed();
-        let mut word = 0;
-        while word < BITMASK_SIZE {
-            mask.0[word] = parse_u32(&slice[word * 4..word * 4 + 4]).unwrap();
-            word += 1;
+        for (word, chunk) in mask.0.iter_mut().zip(slice.chunks_exact(4)) {
+            *word = parse_u32(chunk)?;
         }
         Ok(mask)
     }
@@ -188,6 +185,15 @@ mod test {
         let s: Vec<u8> = vec![0; BITMASK_BYTE_LEN];
         let syscalls = RuleSyscalls::from_slice(&s[..]).unwrap();
         assert_eq!(syscalls.0, vec![0; BITMASK_SIZE]);
+    }
+
+    #[test]
+    fn test_from_slice_native_endian() {
+        let raw = (1..=BITMASK_SIZE as u32)
+            .flat_map(u32::to_ne_bytes)
+            .collect::<Vec<_>>();
+        let syscalls = RuleSyscalls::from_slice(&raw).unwrap();
+        assert_eq!(syscalls.0, (1..=BITMASK_SIZE as u32).collect::<Vec<_>>());
     }
 
     #[test]
