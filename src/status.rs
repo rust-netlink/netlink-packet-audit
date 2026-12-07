@@ -250,6 +250,7 @@ mod tests {
     //
     // nlmon cannot capture NETLINK_AUDIT traffic because the kernel's
     // netlink monitor whitelist does not include it.
+    #[cfg(not(target_endian = "big"))]
     const GET_REPLY_PAYLOAD: [u8; 44] = [
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00,
@@ -258,6 +259,7 @@ mod tests {
     ];
 
     #[test]
+    #[cfg(not(target_endian = "big"))]
     fn parse_real_get_reply() {
         let parsed = StatusMessage::parse(&GET_REPLY_PAYLOAD).unwrap();
         assert_eq!(parsed.mask, AuditStatus::empty());
