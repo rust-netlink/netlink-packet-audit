@@ -26,7 +26,7 @@ impl Default for RuleMessage {
 impl RuleMessage {
     pub fn new() -> Self {
         RuleMessage {
-            flags: RuleFlags::from(0),
+            flags: RuleFlags::default(),
             action: RuleAction::from(0),
             fields: Vec::with_capacity(MAX_FIELDS),
             syscalls: RuleSyscalls::new_zeroed(),

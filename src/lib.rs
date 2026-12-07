@@ -12,7 +12,7 @@ pub use self::default::DefaultMessage;
 pub use self::event::AuditEventType;
 pub use self::message::AuditMessage;
 pub use self::rules::{
-    RuleAction, RuleField, RuleFieldFlags, RuleFlags, RuleMessage,
+    RuleAction, RuleField, RuleFieldFlags, RuleFilter, RuleFlags, RuleMessage,
     RuleSyscalls, RuleSyscallsIter,
 };
 pub use self::status::{
