@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 
 mod default;
-mod event;
+pub mod event;
 mod message;
-mod rules;
-mod status;
+pub mod rules;
+pub mod status;
 
 // TODO: remove this re-export and use `netlink_packet_core::DefaultMessage`
 // once netlink-packet-core 1.0.0-rc3 (or later) provides it.

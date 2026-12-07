@@ -10,7 +10,6 @@ const AUDIT_FILTER_FS: u32 = 6;
 const AUDIT_FILTER_URING_EXIT: u32 = 7;
 const AUDIT_NR_FILTERS: u32 = 8;
 const AUDIT_FILTER_PREPEND: u32 = 16;
-const AUDIT_FILTER_UNSET: u32 = 128;
 
 /// The audit filter list a rule belongs to.
 #[derive(Copy, Debug, PartialEq, Eq, Clone, Hash, Default)]
@@ -136,7 +135,7 @@ mod tests {
             (RuleFilter::Exclude, 5),
             (RuleFilter::Fs, 6),
             (RuleFilter::UringExit, 7),
-            (RuleFilter::Unknown(AUDIT_FILTER_UNSET), 128),
+            (RuleFilter::Unknown(128), 128),
             (RuleFilter::Unknown(99), 99),
         ];
         for (filter, raw) in filters {
