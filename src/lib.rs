@@ -13,11 +13,9 @@ pub use self::event::AuditEventType;
 pub use self::message::AuditMessage;
 pub use self::rules::{
     RuleAction, RuleField, RuleFieldFlags, RuleFlags, RuleMessage,
-    RuleMessageBuffer, RuleSyscalls, RuleSyscallsIter,
+    RuleSyscalls, RuleSyscallsIter,
 };
-pub use self::status::{
-    AuditFeatureBitmap, AuditStatus, StatusMessage, StatusMessageBuffer,
-};
+pub use self::status::{AuditFeatureBitmap, AuditStatus, StatusMessage};
 
 #[cfg(test)]
 mod tests;

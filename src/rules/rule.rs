@@ -4,8 +4,8 @@ use netlink_packet_core::{Emitable, EncodeError};
 use zerocopy::IntoBytes;
 
 use crate::rules::{
-    field::MAX_FIELDS, syscalls::BITMASK_SIZE, RuleAction, RuleField,
-    RuleFieldFlags, RuleFlags, RuleMessageBuffer, RuleSyscalls,
+    buffer::RuleMessageBuffer, field::MAX_FIELDS, syscalls::BITMASK_SIZE,
+    RuleAction, RuleField, RuleFieldFlags, RuleFlags, RuleSyscalls,
 };
 
 #[derive(Debug, PartialEq, Eq, Clone)]
