@@ -21,7 +21,7 @@ impl RuleSyscalls {
             )));
         }
         let mut mask = RuleSyscalls::new_zeroed();
-        for (word, chunk) in mask.0.iter_mut().zip(slice.chunks_exact(4)) {
+        for (word, chunk) in mask.0.iter_mut().zip(slice.chunks(4)) {
             *word = parse_u32(chunk)?;
         }
         Ok(mask)
