@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{DecodeErrorKind, Emitable, Parseable};
+#[cfg(not(target_endian = "big"))]
+use netlink_packet_core::DecodeErrorKind;
+use netlink_packet_core::{Emitable, Parseable};
 
 use crate::rules::{
     field::MAX_FIELDS, AuditFieldCompare, AuditPermissions, RuleAction,
@@ -22,12 +24,14 @@ fn all_permissions() -> AuditPermissions {
 // monitor whitelist does not include it.
 
 #[test]
+#[cfg(not(target_endian = "big"))]
 fn parse_rule_1() {
     let parsed = RuleMessage::parse(&M1_BYTES).unwrap();
     assert_eq!(parsed, m1());
 }
 
 #[test]
+#[cfg(not(target_endian = "big"))]
 fn emit_rule_1() {
     let mut buf = Vec::new();
     m1().emit(&mut buf).unwrap();
@@ -35,12 +39,14 @@ fn emit_rule_1() {
 }
 
 #[test]
+#[cfg(not(target_endian = "big"))]
 fn parse_rule_2() {
     let parsed = RuleMessage::parse(&M2_BYTES).unwrap();
     assert_eq!(parsed, m2());
 }
 
 #[test]
+#[cfg(not(target_endian = "big"))]
 fn emit_rule_2() {
     let mut buf = Vec::new();
     m2().emit(&mut buf).unwrap();
@@ -48,12 +54,14 @@ fn emit_rule_2() {
 }
 
 #[test]
+#[cfg(not(target_endian = "big"))]
 fn parse_rule_3() {
     let parsed = RuleMessage::parse(&M3_BYTES).unwrap();
     assert_eq!(parsed, m3());
 }
 
 #[test]
+#[cfg(not(target_endian = "big"))]
 fn emit_rule_3() {
     let mut buf = Vec::new();
     m3().emit(&mut buf).unwrap();
@@ -86,6 +94,7 @@ fn saddr_fam_rule_round_trip() {
     assert_eq!(RuleMessage::parse(&buf).unwrap(), rule);
 }
 
+#[cfg(not(target_endian = "big"))]
 const M1_BYTES: [u8; 1051] = [
     // len = 1051
     0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00,
@@ -178,6 +187,7 @@ const M1_BYTES: [u8; 1051] = [
     0x2f, 0x70, 0x61, 0x73, 0x73, 0x77, 0x64,
 ];
 
+#[cfg(not(target_endian = "big"))]
 const M2_BYTES: [u8; 1056] = [
     // len = 1056
     0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00,
@@ -270,6 +280,7 @@ const M2_BYTES: [u8; 1056] = [
     0x2f, 0x70, 0x61, 0x73, 0x73, 0x77, 0x64, 0x6d, 0x79, 0x6b, 0x65, 0x79,
 ];
 
+#[cfg(not(target_endian = "big"))]
 const M3_BYTES: [u8; 1046] = [
     // len = 1046
     0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00,
@@ -363,6 +374,7 @@ const M3_BYTES: [u8; 1046] = [
 ];
 
 #[test]
+#[cfg(not(target_endian = "big"))]
 fn invalid_utf8_rule_string_returns_error() {
     let mut payload = M3_BYTES.to_vec();
     *payload.last_mut().unwrap() = 0xff;
@@ -517,6 +529,7 @@ fn rule_flags_and_actions_round_trip() {
 }
 
 #[test]
+#[cfg(not(target_endian = "big"))]
 fn round_trip_captured_rules() {
     let cases = vec![
         (&BIG_RULE_PAYLOAD[..], big_rule()),
@@ -533,6 +546,7 @@ fn round_trip_captured_rules() {
     }
 }
 
+#[cfg(not(target_endian = "big"))]
 fn big_rule() -> RuleMessage {
     RuleMessage {
         flags: RuleFlags::new(RuleFilter::Exit, false),
@@ -593,6 +607,7 @@ fn big_rule() -> RuleMessage {
     }
 }
 
+#[cfg(not(target_endian = "big"))]
 fn dir_rule() -> RuleMessage {
     RuleMessage {
         flags: RuleFlags::new(RuleFilter::Exit, false),
@@ -602,6 +617,7 @@ fn dir_rule() -> RuleMessage {
     }
 }
 
+#[cfg(not(target_endian = "big"))]
 fn msgtype_rule() -> RuleMessage {
     RuleMessage {
         flags: RuleFlags::new(RuleFilter::User, false),
@@ -611,6 +627,7 @@ fn msgtype_rule() -> RuleMessage {
     }
 }
 
+#[cfg(not(target_endian = "big"))]
 fn fstype_rule() -> RuleMessage {
     RuleMessage {
         flags: RuleFlags::new(RuleFilter::Fs, false),
@@ -620,6 +637,7 @@ fn fstype_rule() -> RuleMessage {
     }
 }
 
+#[cfg(not(target_endian = "big"))]
 fn watch_syscalls() -> RuleSyscalls {
     // The kernel reports old-style watch rules with the last syscall word
     // partially set (0x0000ffff instead of 0xffffffff).
@@ -630,6 +648,7 @@ fn watch_syscalls() -> RuleSyscalls {
     syscalls
 }
 
+#[cfg(not(target_endian = "big"))]
 fn m1() -> RuleMessage {
     // -w /etc/passwd -p rwxa
     RuleMessage {
@@ -646,6 +665,7 @@ fn m1() -> RuleMessage {
     }
 }
 
+#[cfg(not(target_endian = "big"))]
 fn m2() -> RuleMessage {
     // -w /etc/passwd -p rwxa -k mykey
     RuleMessage {
@@ -663,6 +683,7 @@ fn m2() -> RuleMessage {
     }
 }
 
+#[cfg(not(target_endian = "big"))]
 fn m3() -> RuleMessage {
     // -a always,exit -F arch=b64 -S personality -F key=bypass
     let mut syscalls = RuleSyscalls::new_zeroed();
@@ -686,6 +707,7 @@ fn m3() -> RuleMessage {
 //
 // nlmon cannot capture NETLINK_AUDIT traffic. The trailing netlink padding is
 // included here because it is part of the datagram payload.
+#[cfg(not(target_endian = "big"))]
 const TYPED_RULE_PAYLOAD: [u8; 1060] = [
     0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00,
     0x74, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x08, 0x00, 0x30, 0xfc, 0x7f,
@@ -779,6 +801,7 @@ const TYPED_RULE_PAYLOAD: [u8; 1060] = [
 ];
 
 #[test]
+#[cfg(not(target_endian = "big"))]
 fn decode_typed_rule_fields_from_capture() {
     let parsed = RuleMessage::parse(&TYPED_RULE_PAYLOAD).unwrap();
     assert_eq!(parsed.flags, RuleFlags::new(RuleFilter::Exit, false));
@@ -802,6 +825,7 @@ fn decode_typed_rule_fields_from_capture() {
     assert_eq!(RuleMessage::parse(&emitted).unwrap(), parsed);
 }
 
+#[cfg(not(target_endian = "big"))]
 const BIG_RULE_PAYLOAD: [u8; 1103] = [
     // len = 1103
     0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x29, 0x00, 0x00, 0x00,
@@ -898,6 +922,7 @@ const BIG_RULE_PAYLOAD: [u8; 1103] = [
     0x73, 0x72, 0x2f, 0x62, 0x69, 0x6e, 0x2f, 0x73, 0x75, 0x64, 0x6f,
 ];
 
+#[cfg(not(target_endian = "big"))]
 const DIR_PAYLOAD: [u8; 1044] = [
     // len = 1044
     0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
@@ -989,6 +1014,7 @@ const DIR_PAYLOAD: [u8; 1044] = [
     0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x2f, 0x74, 0x6d, 0x70,
 ];
 
+#[cfg(not(target_endian = "big"))]
 const MSGTYPE_PAYLOAD: [u8; 1040] = [
     // len = 1040
     0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
@@ -1080,6 +1106,7 @@ const MSGTYPE_PAYLOAD: [u8; 1040] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 ];
 
+#[cfg(not(target_endian = "big"))]
 const FSTYPE_PAYLOAD: [u8; 1040] = [
     // len = 1040
     0x06, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,

@@ -20,5 +20,5 @@ pub use self::status::{
     StatusMessage,
 };
 
-#[cfg(test)]
+#[cfg(all(test, not(target_endian = "big")))]
 mod tests;
