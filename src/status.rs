@@ -21,6 +21,78 @@ const AUDIT_FEATURE_BITMAP_SESSIONID_FILTER: u32 = 0x0000_0010;
 const AUDIT_FEATURE_BITMAP_LOST_RESET: u32 = 0x0000_0020;
 const AUDIT_FEATURE_BITMAP_FILTER_FS: u32 = 0x0000_0040;
 
+const AUDIT_OFF: u32 = 0;
+const AUDIT_ON: u32 = 1;
+const AUDIT_LOCKED: u32 = 2;
+
+const AUDIT_FAIL_SILENT: u32 = 0;
+const AUDIT_FAIL_PRINTK: u32 = 1;
+const AUDIT_FAIL_PANIC: u32 = 2;
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, Default)]
+#[non_exhaustive]
+pub enum AuditState {
+    #[default]
+    Off,
+    On,
+    Locked,
+    Unknown(u32),
+}
+
+impl From<u32> for AuditState {
+    fn from(value: u32) -> Self {
+        match value {
+            AUDIT_OFF => Self::Off,
+            AUDIT_ON => Self::On,
+            AUDIT_LOCKED => Self::Locked,
+            value => Self::Unknown(value),
+        }
+    }
+}
+
+impl From<AuditState> for u32 {
+    fn from(value: AuditState) -> Self {
+        match value {
+            AuditState::Off => AUDIT_OFF,
+            AuditState::On => AUDIT_ON,
+            AuditState::Locked => AUDIT_LOCKED,
+            AuditState::Unknown(value) => value,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash, Default)]
+#[non_exhaustive]
+pub enum AuditFailureAction {
+    #[default]
+    Silent,
+    Printk,
+    Panic,
+    Unknown(u32),
+}
+
+impl From<u32> for AuditFailureAction {
+    fn from(value: u32) -> Self {
+        match value {
+            AUDIT_FAIL_SILENT => Self::Silent,
+            AUDIT_FAIL_PRINTK => Self::Printk,
+            AUDIT_FAIL_PANIC => Self::Panic,
+            value => Self::Unknown(value),
+        }
+    }
+}
+
+impl From<AuditFailureAction> for u32 {
+    fn from(value: AuditFailureAction) -> Self {
+        match value {
+            AuditFailureAction::Silent => AUDIT_FAIL_SILENT,
+            AuditFailureAction::Printk => AUDIT_FAIL_PRINTK,
+            AuditFailureAction::Panic => AUDIT_FAIL_PANIC,
+            AuditFailureAction::Unknown(value) => value,
+        }
+    }
+}
+
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
     #[non_exhaustive]
@@ -86,9 +158,9 @@ pub(crate) struct StatusMessageBuffer {
 pub struct StatusMessage {
     /// Bit mask for valid entries
     pub mask: AuditStatus,
-    pub enabled: u32,
+    pub enabled: AuditState,
     /// Failure-to-log action
-    pub failure: u32,
+    pub failure: AuditFailureAction,
     /// PID of auditd process
     pub pid: u32,
     /// Message rate limit (per second)
@@ -121,8 +193,8 @@ impl From<&StatusMessage> for StatusMessageBuffer {
     fn from(message: &StatusMessage) -> Self {
         Self {
             mask: message.mask.bits(),
-            enabled: message.enabled,
-            failure: message.failure,
+            enabled: message.enabled.into(),
+            failure: message.failure.into(),
             pid: message.pid,
             rate_limiting: message.rate_limiting,
             backlog_limit: message.backlog_limit,
@@ -143,8 +215,8 @@ impl Parseable<[u8]> for StatusMessage {
             })?;
         Ok(StatusMessage {
             mask: AuditStatus::from_bits_retain(raw.mask),
-            enabled: raw.enabled,
-            failure: raw.failure,
+            enabled: raw.enabled.into(),
+            failure: raw.failure.into(),
             pid: raw.pid,
             rate_limiting: raw.rate_limiting,
             backlog_limit: raw.backlog_limit,
@@ -189,8 +261,8 @@ mod tests {
     fn parse_real_get_reply() {
         let parsed = StatusMessage::parse(&GET_REPLY_PAYLOAD).unwrap();
         assert_eq!(parsed.mask, AuditStatus::empty());
-        assert_eq!(parsed.enabled, 0);
-        assert_eq!(parsed.failure, 1);
+        assert_eq!(parsed.enabled, AuditState::Off);
+        assert_eq!(parsed.failure, AuditFailureAction::Printk);
         assert_eq!(parsed.pid, 0);
         assert_eq!(parsed.rate_limiting, 0);
         assert_eq!(parsed.backlog_limit, 64);
@@ -203,6 +275,43 @@ mod tests {
         let mut buffer = Vec::new();
         parsed.emit(&mut buffer).unwrap();
         assert_eq!(buffer.as_slice(), &GET_REPLY_PAYLOAD);
+    }
+
+    #[test]
+    fn audit_state_and_failure_action_round_trip() {
+        let states = [
+            (AuditState::Off, 0),
+            (AuditState::On, 1),
+            (AuditState::Locked, 2),
+            (AuditState::Unknown(99), 99),
+        ];
+        for (state, raw) in states {
+            assert_eq!(u32::from(state), raw);
+            assert_eq!(AuditState::from(raw), state);
+        }
+
+        let failures = [
+            (AuditFailureAction::Silent, 0),
+            (AuditFailureAction::Printk, 1),
+            (AuditFailureAction::Panic, 2),
+            (AuditFailureAction::Unknown(99), 99),
+        ];
+        for (failure, raw) in failures {
+            assert_eq!(u32::from(failure), raw);
+            assert_eq!(AuditFailureAction::from(raw), failure);
+        }
+    }
+
+    #[test]
+    fn status_message_typed_fields_round_trip() {
+        let mut status = StatusMessage::new();
+        status.enabled = AuditState::Locked;
+        status.failure = AuditFailureAction::Panic;
+        status.mask = AuditStatus::Enabled | AuditStatus::Failure;
+
+        let mut buffer = Vec::new();
+        status.emit(&mut buffer).unwrap();
+        assert_eq!(StatusMessage::parse(&buffer).unwrap(), status);
     }
 
     #[test]

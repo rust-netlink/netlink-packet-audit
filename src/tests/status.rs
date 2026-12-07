@@ -2,7 +2,10 @@
 
 use netlink_packet_core::{Emitable, NetlinkMessage, NetlinkPayload};
 
-use crate::{AuditFeatureBitmap, AuditMessage, AuditStatus, StatusMessage};
+use crate::{
+    AuditFailureAction, AuditFeatureBitmap, AuditMessage, AuditState,
+    AuditStatus, StatusMessage,
+};
 
 use super::header;
 
@@ -12,8 +15,8 @@ fn test_get_status_reply() {
         header(60, 1000, 0, 0x1122_3345),
         NetlinkPayload::from(AuditMessage::GetStatus(Some(StatusMessage {
             mask: AuditStatus::empty(),
-            enabled: 0,
-            failure: 1,
+            enabled: AuditState::Off,
+            failure: AuditFailureAction::Printk,
             pid: 0,
             rate_limiting: 0,
             backlog_limit: 64,
