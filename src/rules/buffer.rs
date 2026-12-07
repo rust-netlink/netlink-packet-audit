@@ -2,7 +2,7 @@
 
 use std::mem::size_of;
 
-use netlink_packet_core::{DecodeError, Parseable};
+use netlink_packet_core::{DecodeError, DecodeErrorKind, Parseable};
 use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout, Unaligned};
 
 use crate::rules::{
@@ -90,7 +90,15 @@ impl Parseable<[u8]> for RuleMessage {
                     .into());
                 }
                 let string =
-                    String::from_utf8_lossy(&strings[offset..str_end]).into();
+                    String::from_utf8(strings[offset..str_end].to_vec())
+                        .map_err(|error| {
+                            DecodeError::new(
+                                DecodeErrorKind::InvalidUtf8,
+                                format!(
+                                    "failed to decode field type={kind}                                     string as UTF-8: {error}"
+                                ),
+                            )
+                        })?;
                 offset = str_end;
                 string
             } else {
