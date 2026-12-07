@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MIT
 
+// Rust 1.102 nightly reports `uncommon_codepoints` for ASCII fields in the
+// packed zerocopy structs. Keep the release check usable until the compiler
+// regression is fixed.
+#![allow(uncommon_codepoints)]
+
 mod default;
 pub mod event;
 mod message;
