@@ -44,20 +44,31 @@ impl Emitable for RuleMessage {
         let mut field_flags = [0u32; MAX_FIELDS];
         let mut strings = Vec::new();
 
-        let field_count = self.fields.len().min(MAX_FIELDS);
-        for (index, (field, flags)) in
-            self.fields.iter().take(field_count).enumerate()
-        {
+        let field_count = self.fields.len();
+        if field_count > MAX_FIELDS {
+            return Err(EncodeError::too_large(format!(
+                "audit rule has {field_count} fields, maximum is {MAX_FIELDS}"
+            )));
+        }
+
+        for (index, (field, flags)) in self.fields.iter().enumerate() {
             fields[index] = field.kind();
             field_flags[index] = (*flags).into();
             if let Some(string) = field.string() {
-                values[index] = string.len() as u32;
+                values[index] = u32::try_from(string.len()).map_err(|_| {
+                    EncodeError::too_large(
+                        "audit rule string field is too long",
+                    )
+                })?;
                 strings.extend_from_slice(string.as_bytes());
             } else {
                 values[index] = field.value();
             }
         }
 
+        let buflen = u32::try_from(strings.len()).map_err(|_| {
+            EncodeError::too_large("audit rule string buffer is too long")
+        })?;
         let raw = RuleMessageBuffer {
             flags: self.flags.into(),
             action: self.action.into(),
@@ -66,7 +77,7 @@ impl Emitable for RuleMessage {
             fields,
             values,
             field_flags,
-            buflen: strings.len() as u32,
+            buflen,
         };
         out.extend_from_slice(raw.as_bytes());
         out.extend_from_slice(&strings);
