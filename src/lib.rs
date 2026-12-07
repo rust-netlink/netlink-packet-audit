@@ -15,7 +15,10 @@ pub use self::rules::{
     RuleAction, RuleField, RuleFieldFlags, RuleFlags, RuleMessage,
     RuleSyscalls, RuleSyscallsIter,
 };
-pub use self::status::{AuditFeatureBitmap, AuditStatus, StatusMessage};
+pub use self::status::{
+    AuditFailureAction, AuditFeatureBitmap, AuditState, AuditStatus,
+    StatusMessage,
+};
 
 #[cfg(test)]
 mod tests;
