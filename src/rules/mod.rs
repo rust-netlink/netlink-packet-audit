@@ -13,7 +13,8 @@ mod tests;
 pub use self::action::RuleAction;
 pub use self::field::{
     AuditFieldCompare, AuditPermissions, RuleField, RuleFieldFlags,
+    RuleUnknownField,
 };
 pub use self::flags::{RuleFilter, RuleFlags};
-pub use self::rule::RuleMessage;
+pub use self::rule::{RuleFieldEntry, RuleFields, RuleMessage};
 pub use self::syscalls::{RuleSyscalls, RuleSyscallsIter};
