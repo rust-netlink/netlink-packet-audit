@@ -4,7 +4,8 @@ use netlink_packet_audit::{
     event::AuditEventType,
     rules::{
         AuditFieldCompare, AuditPermissions, RuleAction, RuleField,
-        RuleFieldFlags, RuleFilter, RuleFlags, RuleMessage, RuleSyscalls,
+        RuleFieldEntry, RuleFieldFlags, RuleFields, RuleFilter, RuleFlags,
+        RuleMessage, RuleSyscalls, RuleUnknownField,
     },
     status::{
         AuditFailureAction, AuditFeatureBitmap, AuditState, AuditStatus,
@@ -15,21 +16,32 @@ use netlink_packet_audit::{
 
 #[test]
 fn public_module_paths_are_available() {
-    let mut rule = RuleMessage::new();
+    let mut rule = RuleFields::new();
     rule.flags = RuleFlags::new(RuleFilter::Exit, false);
     rule.action = RuleAction::Always;
     rule.fields = vec![
-        (
+        RuleFieldEntry::new(
             RuleField::Perm(AuditPermissions::Read | AuditPermissions::Write),
             RuleFieldFlags::Equal,
         ),
-        (
+        RuleFieldEntry::new(
             RuleField::FieldCompare(AuditFieldCompare::UidToObjUid),
             RuleFieldFlags::Equal,
         ),
     ];
     rule.syscalls = RuleSyscalls::new_zeroed();
     assert_eq!(u32::from(rule.flags), 4);
+
+    let opaque_rule = RuleMessage::from_raw(vec![0xaa, 0xbb]);
+    assert!(opaque_rule.is_opaque());
+    assert_eq!(opaque_rule.raw(), Some(&[0xaa, 0xbb][..]));
+
+    let unknown = RuleUnknownField::numeric(250, 42);
+    assert_eq!(unknown.as_u32(), Some(42));
+    rule.fields.push(RuleFieldEntry::new(
+        RuleField::Unknown(unknown),
+        RuleFieldFlags::Equal,
+    ));
 
     let mut status = StatusMessage::new();
     status.mask = AuditStatus::Enabled | AuditStatus::Failure;

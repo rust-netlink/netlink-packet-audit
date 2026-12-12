@@ -228,15 +228,98 @@ pub enum RuleField {
     ObjLevLow(String),
     ObjLevHigh(String),
 
-    /// An unknown numeric rule field.
+    /// An unknown rule field.
     ///
     /// The kernel wire format does not encode whether an unknown field
-    /// value is numeric or a string length, so this only preserves
-    /// numeric values exactly.
-    Unknown {
-        kind: u32,
-        value: u32,
-    },
+    /// value is numeric or a string length. If the rule string buffer makes
+    /// the field's byte extent unambiguous, those bytes are preserved in
+    /// [`RuleUnknownField::buffer`]. Otherwise
+    /// [`RuleMessage::is_opaque`](crate::rules::RuleMessage::is_opaque)
+    /// is used instead of guessing.
+    Unknown(RuleUnknownField),
+}
+
+/// An unknown audit rule field.
+///
+/// The kernel rule format stores a field kind, a raw `u32` value, and
+/// optionally bytes in the rule's shared string buffer. The raw value is a
+/// numeric comparison value or, for string-valued fields, the string length.
+/// This type preserves that wire representation without assuming the
+/// semantics of an unknown field kind.
+#[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
+pub struct RuleUnknownField {
+    kind: u32,
+    wire_value: u32,
+    buffer: Option<Vec<u8>>,
+}
+
+impl RuleUnknownField {
+    /// Create an unknown field from its raw wire representation.
+    ///
+    /// When `buffer` is `Some`, `wire_value` must match the buffer length for
+    /// a valid kernel rule. Use [`RuleUnknownField::numeric`] or
+    /// [`RuleUnknownField::string_bytes`] to avoid constructing an
+    /// inconsistent value.
+    pub fn new(kind: u32, wire_value: u32, buffer: Option<Vec<u8>>) -> Self {
+        Self {
+            kind,
+            wire_value,
+            buffer,
+        }
+    }
+
+    /// Create a numeric unknown field.
+    pub fn numeric(kind: u32, value: u32) -> Self {
+        Self::new(kind, value, None)
+    }
+
+    /// Create a string-valued unknown field from its exact bytes.
+    pub fn string_bytes(kind: u32, buffer: Vec<u8>) -> Option<Self> {
+        let wire_value = u32::try_from(buffer.len()).ok()?;
+        Some(Self::new(kind, wire_value, Some(buffer)))
+    }
+
+    /// Return the raw field kind.
+    pub fn kind(&self) -> u32 {
+        self.kind
+    }
+
+    /// Return the raw `values[i]` entry from the kernel rule.
+    pub fn wire_value(&self) -> u32 {
+        self.wire_value
+    }
+
+    /// Return the string bytes owned by this field, if any.
+    ///
+    /// `None` means the field has no bytes in the rule string buffer.
+    pub fn buffer(&self) -> Option<&[u8]> {
+        self.buffer.as_deref()
+    }
+
+    /// Interpret the field as a numeric value.
+    ///
+    /// Returns `None` when the field owns bytes in the rule string buffer.
+    /// The caller is responsible for knowing whether the field kind is
+    /// numeric.
+    pub fn as_u32(&self) -> Option<u32> {
+        if self.buffer.is_none() {
+            Some(self.wire_value)
+        } else {
+            None
+        }
+    }
+
+    /// Interpret the field as an OS string.
+    ///
+    /// Returns `None` when the field owns no string-buffer bytes. This is
+    /// only available on Unix because other platforms cannot represent
+    /// arbitrary audit string bytes as a `std::ffi::OsStr` losslessly.
+    #[cfg(unix)]
+    pub fn as_os_str(&self) -> Option<&std::ffi::OsStr> {
+        use std::os::unix::ffi::OsStrExt;
+        self.buffer.as_deref().map(std::ffi::OsStr::from_bytes)
+    }
 }
 
 impl RuleField {
@@ -289,7 +372,7 @@ impl RuleField {
             ObjType(_) => AUDIT_OBJ_TYPE,
             ObjLevLow(_) => AUDIT_OBJ_LEV_LOW,
             ObjLevHigh(_) => AUDIT_OBJ_LEV_HIGH,
-            Unknown { kind, .. } => *kind,
+            Unknown(field) => field.kind(),
         }
     }
 
@@ -313,18 +396,19 @@ impl RuleField {
             | SubjType(_) | SubjSen(_) | SubjClr(_) | ObjUser(_)
             | ObjRole(_) | ObjType(_) | ObjLevLow(_) | ObjLevHigh(_)
             | Exe(_) => 0,
-            Unknown { value, .. } => *value,
+            Unknown(field) => field.wire_value(),
         }
     }
 
-    pub(crate) fn string(&self) -> Option<&str> {
+    pub(crate) fn string_bytes(&self) -> Option<&[u8]> {
         use self::RuleField::*;
         match self {
             Watch(value) | Dir(value) | Filterkey(value) | SubjUser(value)
             | SubjRole(value) | SubjType(value) | SubjSen(value)
             | SubjClr(value) | ObjUser(value) | ObjRole(value)
             | ObjType(value) | ObjLevLow(value) | ObjLevHigh(value)
-            | Exe(value) => Some(value),
+            | Exe(value) => Some(value.as_bytes()),
+            Unknown(field) => field.buffer(),
             _ => None,
         }
     }
@@ -402,7 +486,7 @@ impl RuleField {
             AUDIT_OBJ_TYPE => ObjType(string),
             AUDIT_OBJ_LEV_LOW => ObjLevLow(string),
             AUDIT_OBJ_LEV_HIGH => ObjLevHigh(string),
-            _ => Unknown { kind, value },
+            _ => Unknown(RuleUnknownField::numeric(kind, value)),
         })
     }
 }

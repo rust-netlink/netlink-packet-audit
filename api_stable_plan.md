@@ -1,10 +1,10 @@
 # API stability plan
 
 The straightforward API and correctness cleanups are implemented. The items
-below need either an upstream release or an explicit API decision before the
+below record the remaining API decisions and one resolved decision before the
 final `1.0.0` release.
 
-## Remaining API decisions
+## API decisions
 
 1. **Use `netlink_packet_core::DefaultMessage` for opaque audit messages**
 
@@ -17,19 +17,22 @@ final `1.0.0` release.
    opaque message types across `netlink-packet-audit`,
    `netlink-packet-route`, and generic netlink code.
 
-2. **Preserve unknown string-valued audit rule fields**
+2. **Preserve unknown string-valued audit rule fields** (resolved)
 
-   `RuleField::Unknown` now uses named fields and documents that it only
-   preserves numeric values. The kernel rule wire format does not record
-   whether an unknown field value is numeric or a string length. A future
-   string-valued field can therefore leave the string-buffer offset
-   unadvanced and misalign later string fields.
+   The kernel rule wire format does not record whether an unknown field value
+   is numeric or a string length. If a rule contains exactly one unknown
+   field, the unclaimed bytes in the shared string buffer can only belong to
+   that field, so `RuleField::Unknown(RuleUnknownField)` stores the raw value
+   and those exact bytes while keeping later string fields aligned.
+   `RuleFields` carries the rule payload and `RuleFieldEntry` preserves each
+   field's comparison flags separately. `RuleMessage` remains an alias for
+   compatibility.
 
-   Decide on a raw fallback before promising lossless unknown-field
-   preservation. Options include an opaque rule-message fallback when an
-   unknown field is encountered, or a raw rule-field representation that keeps
-   enough bytes to re-emit the original rule. Add a capture-based regression
-   test once the representation is chosen.
+   If multiple unknown fields could own the string data, or the field value
+   does not match the unclaimed byte count, `RuleMessage` keeps the complete
+   payload opaque. `RuleMessage::is_opaque` and `RuleMessage::raw` expose the
+   fallback, and `Emitable` re-emits it unchanged. Regression tests cover both
+   the single unknown string field and the ambiguous multi-field fallback.
 
 3. **Decide the scope of `AuditEventType` and `AuditMessage::Event`**
 
@@ -81,7 +84,9 @@ final `1.0.0` release.
 
 `nlmon` cannot capture `NETLINK_AUDIT` traffic. New audit captures should use
 an `AF_NETLINK` socket with `NETLINK_AUDIT`, as documented in `README.md`.
-The typed rule-field test was captured on `dev` with this temporary rule:
+The unknown-string regression tests extend that capture with synthetic field
+kinds because current kernels reject unknown rule field kinds. The typed
+rule-field test was captured on `dev` with this temporary rule:
 
 ```text
 auditctl -a always,exit -F arch=b64 -F exit=-13 -F perm=rwxa \

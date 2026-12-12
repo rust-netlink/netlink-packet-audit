@@ -3,11 +3,14 @@
 #[cfg(not(target_endian = "big"))]
 use netlink_packet_core::DecodeErrorKind;
 use netlink_packet_core::{Emitable, Parseable};
+use zerocopy::{FromBytes, IntoBytes};
 
 use crate::rules::{
-    field::MAX_FIELDS, AuditFieldCompare, AuditPermissions, RuleAction,
-    RuleField, RuleFieldFlags, RuleFilter, RuleFlags, RuleMessage,
-    RuleSyscalls,
+    buffer::{RuleMessageBuffer, RULE_BUF_MIN_LEN},
+    field::MAX_FIELDS,
+    AuditFieldCompare, AuditPermissions, RuleAction, RuleField, RuleFieldEntry,
+    RuleFieldFlags, RuleFilter, RuleFlags, RuleMessage, RuleSyscalls,
+    RuleUnknownField,
 };
 
 const AUDIT_ARCH_X86_64: u32 = 0xC000_003E;
@@ -74,9 +77,12 @@ fn saddr_fam_rule_round_trip() {
     rule.flags = RuleFlags::new(RuleFilter::Exit, false);
     rule.action = RuleAction::Always;
     rule.fields = vec![
-        (RuleField::Arch(AUDIT_ARCH_X86_64), RuleFieldFlags::Equal),
-        (RuleField::SaddrFam(2), RuleFieldFlags::Equal),
-        (
+        RuleFieldEntry::new(
+            RuleField::Arch(AUDIT_ARCH_X86_64),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(RuleField::SaddrFam(2), RuleFieldFlags::Equal),
+        RuleFieldEntry::new(
             RuleField::Filterkey("npa_saddr_tmp".into()),
             RuleFieldFlags::Equal,
         ),
@@ -389,11 +395,20 @@ fn rule_field_typed_values_round_trip() {
     rule.flags = RuleFlags::new(RuleFilter::Exit, false);
     rule.action = RuleAction::Always;
     rule.fields = vec![
-        (RuleField::LoginuidSet(true), RuleFieldFlags::Equal),
-        (RuleField::Exit(-13), RuleFieldFlags::GreaterThanOrEqual),
-        (RuleField::Success(false), RuleFieldFlags::Equal),
-        (RuleField::Perm(all_permissions()), RuleFieldFlags::Equal),
-        (
+        RuleFieldEntry::new(
+            RuleField::LoginuidSet(true),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::Exit(-13),
+            RuleFieldFlags::GreaterThanOrEqual,
+        ),
+        RuleFieldEntry::new(RuleField::Success(false), RuleFieldFlags::Equal),
+        RuleFieldEntry::new(
+            RuleField::Perm(all_permissions()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
             RuleField::FieldCompare(AuditFieldCompare::UidToObjUid),
             RuleFieldFlags::Equal,
         ),
@@ -420,41 +435,30 @@ fn unknown_rule_field_round_trip() {
     let mut rule = RuleMessage::new();
     rule.flags = RuleFlags::new(RuleFilter::Exit, false);
     rule.action = RuleAction::Always;
+    let unknown = RuleUnknownField::numeric(250, 1234);
+    assert_eq!(unknown.kind(), 250);
+    assert_eq!(unknown.wire_value(), 1234);
+    assert_eq!(unknown.as_u32(), Some(1234));
+    assert_eq!(unknown.buffer(), None);
+
     rule.fields = vec![
-        (RuleField::Pid(1), RuleFieldFlags::Equal),
-        (
-            RuleField::Unknown {
-                kind: 250,
-                value: 1234,
-            },
+        RuleFieldEntry::new(RuleField::Pid(1), RuleFieldFlags::Equal),
+        RuleFieldEntry::new(
+            RuleField::Unknown(unknown.clone()),
             RuleFieldFlags::Equal,
         ),
-        (RuleField::Filterkey("after".into()), RuleFieldFlags::Equal),
+        RuleFieldEntry::new(
+            RuleField::Filterkey("after".into()),
+            RuleFieldFlags::Equal,
+        ),
     ];
     rule.syscalls.set(42);
 
-    assert_eq!(
-        RuleField::Unknown {
-            kind: 250,
-            value: 1234
-        }
-        .kind(),
-        250
-    );
-    assert_eq!(
-        RuleField::Unknown {
-            kind: 250,
-            value: 1234
-        }
-        .value(),
-        1234
-    );
+    assert_eq!(RuleField::Unknown(unknown.clone()).kind(), 250);
+    assert_eq!(RuleField::Unknown(unknown.clone()).value(), 1234);
     assert_eq!(
         RuleField::from_kind(250, 1234, String::new()).unwrap(),
-        RuleField::Unknown {
-            kind: 250,
-            value: 1234
-        }
+        RuleField::Unknown(unknown)
     );
 
     let mut buf = Vec::new();
@@ -463,12 +467,194 @@ fn unknown_rule_field_round_trip() {
 }
 
 #[test]
+#[cfg(unix)]
+fn unknown_string_field_accessors() {
+    let field =
+        RuleUnknownField::string_bytes(250, b"future".to_vec()).unwrap();
+    assert_eq!(field.kind(), 250);
+    assert_eq!(field.wire_value(), 6);
+    assert_eq!(field.as_u32(), None);
+    assert_eq!(field.buffer(), Some(&b"future"[..]));
+    assert_eq!(field.as_os_str(), Some(std::ffi::OsStr::new("future")));
+
+    let numeric = RuleUnknownField::numeric(251, 42);
+    assert_eq!(numeric.as_u32(), Some(42));
+    assert_eq!(numeric.as_os_str(), None);
+}
+
+#[test]
+#[cfg(not(target_endian = "big"))]
+fn unknown_string_rule_field_before_known_string_round_trip() {
+    // Current kernels reject unknown rule field kinds, so this extends the
+    // real AUDIT_LIST_RULES capture with a synthetic future field kind.
+    let (mut fields, mut values, mut field_flags, syscalls, flags, action) =
+        captured_rule_header();
+
+    let filterkey_kind = fields[4];
+    let filterkey_value = values[4];
+    let filterkey = TYPED_RULE_PAYLOAD
+        [RULE_BUF_MIN_LEN..RULE_BUF_MIN_LEN + filterkey_value as usize]
+        .to_vec();
+    let unknown_kind = 250;
+    let unknown_string = b"future-field";
+
+    // Shift the captured filterkey to make room for a field added by a
+    // future kernel. The kernel would put the new field's string before
+    // the existing filterkey in the shared string buffer.
+    fields[5] = filterkey_kind;
+    values[5] = filterkey_value;
+    field_flags[5] = field_flags[4];
+    fields[4] = unknown_kind;
+    values[4] = unknown_string.len() as u32;
+
+    let mut strings = unknown_string.to_vec();
+    strings.extend_from_slice(&filterkey);
+    let payload = rule_payload(
+        6,
+        flags,
+        action,
+        syscalls,
+        fields,
+        values,
+        field_flags,
+        &strings,
+    );
+
+    let parsed = RuleMessage::parse(&payload).unwrap();
+    assert!(!parsed.is_opaque());
+    assert_eq!(
+        parsed.fields[4],
+        RuleFieldEntry::new(
+            RuleField::Unknown(
+                RuleUnknownField::string_bytes(
+                    unknown_kind,
+                    unknown_string.to_vec(),
+                )
+                .unwrap(),
+            ),
+            RuleFieldFlags::Equal
+        )
+    );
+    assert_eq!(
+        parsed.fields[5],
+        RuleFieldEntry::new(
+            RuleField::Filterkey("netlink-audit-test".into()),
+            RuleFieldFlags::Equal
+        )
+    );
+
+    let mut emitted = Vec::new();
+    parsed.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, payload);
+}
+
+#[test]
+#[cfg(not(target_endian = "big"))]
+fn ambiguous_unknown_string_fields_use_raw_fallback() {
+    // Multiple synthetic unknown fields make ownership of the string bytes
+    // ambiguous, so the complete captured rule must be preserved verbatim.
+    let (mut fields, mut values, mut field_flags, syscalls, flags, action) =
+        captured_rule_header();
+
+    let filterkey_kind = fields[4];
+    let filterkey_value = values[4];
+    let filterkey = &TYPED_RULE_PAYLOAD
+        [RULE_BUF_MIN_LEN..RULE_BUF_MIN_LEN + filterkey_value as usize];
+    let first_unknown_string = b"first:";
+    let second_unknown_string = b"second?";
+
+    fields[6] = filterkey_kind;
+    values[6] = filterkey_value;
+    field_flags[6] = field_flags[4];
+    fields[4] = 250;
+    fields[5] = 251;
+    values[4] = first_unknown_string.len() as u32;
+    values[5] = second_unknown_string.len() as u32;
+    field_flags[4] = RuleFieldFlags::Equal.into();
+    field_flags[5] = RuleFieldFlags::Equal.into();
+
+    let mut strings = first_unknown_string.to_vec();
+    strings.extend_from_slice(second_unknown_string);
+    strings.extend_from_slice(filterkey);
+    let payload = rule_payload(
+        7,
+        flags,
+        action,
+        syscalls,
+        fields,
+        values,
+        field_flags,
+        &strings,
+    );
+
+    let parsed = RuleMessage::parse(&payload).unwrap();
+    assert!(parsed.is_opaque());
+    assert!(parsed.fields.is_empty());
+    assert_eq!(parsed.raw(), Some(payload.as_slice()));
+
+    let mut emitted = Vec::new();
+    parsed.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, payload);
+}
+
+#[cfg(not(target_endian = "big"))]
+fn captured_rule_header() -> (
+    [u32; MAX_FIELDS],
+    [u32; MAX_FIELDS],
+    [u32; MAX_FIELDS],
+    [u32; crate::rules::syscalls::BITMASK_SIZE],
+    u32,
+    u32,
+) {
+    let (raw, _) = RuleMessageBuffer::ref_from_prefix(&TYPED_RULE_PAYLOAD)
+        .expect("captured rule payload is valid");
+    (
+        raw.fields,
+        raw.values,
+        raw.field_flags,
+        raw.syscalls,
+        raw.flags,
+        raw.action,
+    )
+}
+
+#[cfg(not(target_endian = "big"))]
+#[allow(clippy::too_many_arguments)]
+fn rule_payload(
+    field_count: u32,
+    flags: u32,
+    action: u32,
+    syscalls: [u32; crate::rules::syscalls::BITMASK_SIZE],
+    fields: [u32; MAX_FIELDS],
+    values: [u32; MAX_FIELDS],
+    field_flags: [u32; MAX_FIELDS],
+    strings: &[u8],
+) -> Vec<u8> {
+    let raw = RuleMessageBuffer {
+        flags,
+        action,
+        field_count,
+        syscalls,
+        fields,
+        values,
+        field_flags,
+        buflen: strings.len() as u32,
+    };
+    let mut payload = raw.as_bytes().to_vec();
+    payload.extend_from_slice(strings);
+    payload
+}
+
+#[test]
 fn emit_too_many_fields_returns_error() {
     let mut rule = RuleMessage::new();
     rule.flags = RuleFlags::new(RuleFilter::Exit, false);
     rule.action = RuleAction::Always;
     for _ in 0..=MAX_FIELDS {
-        rule.fields.push((RuleField::Pid(1), RuleFieldFlags::Equal));
+        rule.fields.push(RuleFieldEntry::new(
+            RuleField::Pid(1),
+            RuleFieldFlags::Equal,
+        ));
     }
 
     let error = rule.emit(&mut Vec::new()).unwrap_err();
@@ -552,58 +738,104 @@ fn big_rule() -> RuleMessage {
         flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
         fields: vec![
-            (RuleField::Pid(1), RuleFieldFlags::Equal),
-            (RuleField::Uid(2), RuleFieldFlags::Equal),
-            (RuleField::Euid(3), RuleFieldFlags::Equal),
-            (RuleField::Suid(4), RuleFieldFlags::Equal),
-            (RuleField::Fsuid(5), RuleFieldFlags::Equal),
-            (RuleField::Gid(6), RuleFieldFlags::Equal),
-            (RuleField::Egid(7), RuleFieldFlags::Equal),
-            (RuleField::Sgid(8), RuleFieldFlags::Equal),
-            (RuleField::Fsgid(9), RuleFieldFlags::Equal),
-            (RuleField::Loginuid(10), RuleFieldFlags::Equal),
-            (RuleField::Pers(11), RuleFieldFlags::Equal),
-            (RuleField::Arch(0xC000_003E), RuleFieldFlags::Equal),
-            (RuleField::Ppid(12), RuleFieldFlags::Equal),
-            (RuleField::LoginuidSet(true), RuleFieldFlags::Equal),
-            (RuleField::Sessionid(13), RuleFieldFlags::Equal),
-            (RuleField::Devmajor(15), RuleFieldFlags::Equal),
-            (RuleField::Devminor(16), RuleFieldFlags::Equal),
-            (RuleField::Inode(17), RuleFieldFlags::Equal),
-            (RuleField::Exit(18), RuleFieldFlags::Equal),
-            (RuleField::Success(true), RuleFieldFlags::Equal),
-            (RuleField::Perm(all_permissions()), RuleFieldFlags::Equal),
-            (RuleField::Filetype(19), RuleFieldFlags::Equal),
-            (RuleField::ObjUid(20), RuleFieldFlags::Equal),
-            (RuleField::ObjGid(21), RuleFieldFlags::Equal),
-            (
+            RuleFieldEntry::new(RuleField::Pid(1), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Uid(2), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Euid(3), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Suid(4), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Fsuid(5), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Gid(6), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Egid(7), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Sgid(8), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Fsgid(9), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Loginuid(10), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Pers(11), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
+                RuleField::Arch(0xC000_003E),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(RuleField::Ppid(12), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
+                RuleField::LoginuidSet(true),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::Sessionid(13),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(RuleField::Devmajor(15), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Devminor(16), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Inode(17), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Exit(18), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
+                RuleField::Success(true),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::Perm(all_permissions()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(RuleField::Filetype(19), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::ObjUid(20), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::ObjGid(21), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
                 RuleField::FieldCompare(AuditFieldCompare::UidToObjUid),
                 RuleFieldFlags::Equal,
             ),
-            (RuleField::Arg0(23), RuleFieldFlags::Equal),
-            (RuleField::Arg1(24), RuleFieldFlags::Equal),
-            (RuleField::Arg2(25), RuleFieldFlags::Equal),
-            (RuleField::Arg3(26), RuleFieldFlags::Equal),
-            (
+            RuleFieldEntry::new(RuleField::Arg0(23), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Arg1(24), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Arg2(25), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(RuleField::Arg3(26), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
                 RuleField::Filterkey("allfields".into()),
                 RuleFieldFlags::Equal,
             ),
-            (RuleField::SubjUser("user_u".into()), RuleFieldFlags::Equal),
-            (RuleField::SubjRole("role_r".into()), RuleFieldFlags::Equal),
-            (RuleField::SubjType("type_t".into()), RuleFieldFlags::Equal),
-            (RuleField::SubjSen("s0".into()), RuleFieldFlags::Equal),
-            (RuleField::SubjClr("c0".into()), RuleFieldFlags::Equal),
-            (RuleField::ObjUser("obj_u".into()), RuleFieldFlags::Equal),
-            (RuleField::ObjRole("obj_r".into()), RuleFieldFlags::Equal),
-            (RuleField::ObjType("obj_t".into()), RuleFieldFlags::Equal),
-            (RuleField::ObjLevLow("s1".into()), RuleFieldFlags::Equal),
-            (RuleField::ObjLevHigh("s2".into()), RuleFieldFlags::Equal),
-            (
+            RuleFieldEntry::new(
+                RuleField::SubjUser("user_u".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::SubjRole("role_r".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::SubjType("type_t".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::SubjSen("s0".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::SubjClr("c0".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::ObjUser("obj_u".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::ObjRole("obj_r".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::ObjType("obj_t".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::ObjLevLow("s1".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::ObjLevHigh("s2".into()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
                 RuleField::Exe("/usr/bin/sudo".into()),
                 RuleFieldFlags::Equal,
             ),
         ],
         syscalls: watch_syscalls(),
+        raw: None,
     }
 }
 
@@ -612,8 +844,12 @@ fn dir_rule() -> RuleMessage {
     RuleMessage {
         flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
-        fields: vec![(RuleField::Dir("/tmp".into()), RuleFieldFlags::Equal)],
+        fields: vec![RuleFieldEntry::new(
+            RuleField::Dir("/tmp".into()),
+            RuleFieldFlags::Equal,
+        )],
         syscalls: watch_syscalls(),
+        raw: None,
     }
 }
 
@@ -622,8 +858,12 @@ fn msgtype_rule() -> RuleMessage {
     RuleMessage {
         flags: RuleFlags::new(RuleFilter::User, false),
         action: RuleAction::Always,
-        fields: vec![(RuleField::Msgtype(1300), RuleFieldFlags::Equal)],
+        fields: vec![RuleFieldEntry::new(
+            RuleField::Msgtype(1300),
+            RuleFieldFlags::Equal,
+        )],
         syscalls: watch_syscalls(),
+        raw: None,
     }
 }
 
@@ -632,8 +872,12 @@ fn fstype_rule() -> RuleMessage {
     RuleMessage {
         flags: RuleFlags::new(RuleFilter::Fs, false),
         action: RuleAction::Always,
-        fields: vec![(RuleField::Fstype(14), RuleFieldFlags::Equal)],
+        fields: vec![RuleFieldEntry::new(
+            RuleField::Fstype(14),
+            RuleFieldFlags::Equal,
+        )],
         syscalls: watch_syscalls(),
+        raw: None,
     }
 }
 
@@ -655,13 +899,17 @@ fn m1() -> RuleMessage {
         flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
         fields: vec![
-            (
+            RuleFieldEntry::new(
                 RuleField::Watch("/etc/passwd".into()),
                 RuleFieldFlags::Equal,
             ),
-            (RuleField::Perm(all_permissions()), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
+                RuleField::Perm(all_permissions()),
+                RuleFieldFlags::Equal,
+            ),
         ],
         syscalls: watch_syscalls(),
+        raw: None,
     }
 }
 
@@ -672,14 +920,21 @@ fn m2() -> RuleMessage {
         flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
         fields: vec![
-            (
+            RuleFieldEntry::new(
                 RuleField::Watch("/etc/passwd".into()),
                 RuleFieldFlags::Equal,
             ),
-            (RuleField::Perm(all_permissions()), RuleFieldFlags::Equal),
-            (RuleField::Filterkey("mykey".into()), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
+                RuleField::Perm(all_permissions()),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::Filterkey("mykey".into()),
+                RuleFieldFlags::Equal,
+            ),
         ],
         syscalls: watch_syscalls(),
+        raw: None,
     }
 }
 
@@ -692,10 +947,17 @@ fn m3() -> RuleMessage {
         flags: RuleFlags::new(RuleFilter::Exit, false),
         action: RuleAction::Always,
         fields: vec![
-            (RuleField::Arch(AUDIT_ARCH_X86_64), RuleFieldFlags::Equal),
-            (RuleField::Filterkey("bypass".into()), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
+                RuleField::Arch(AUDIT_ARCH_X86_64),
+                RuleFieldFlags::Equal,
+            ),
+            RuleFieldEntry::new(
+                RuleField::Filterkey("bypass".into()),
+                RuleFieldFlags::Equal,
+            ),
         ],
         syscalls,
+        raw: None,
     }
 }
 
@@ -809,13 +1071,22 @@ fn decode_typed_rule_fields_from_capture() {
     assert_eq!(
         parsed.fields,
         vec![
-            (RuleField::Arch(AUDIT_ARCH_X86_64), RuleFieldFlags::Equal,),
-            (RuleField::Exit(-13), RuleFieldFlags::Equal),
-            (RuleField::Perm(all_permissions()), RuleFieldFlags::Equal),
-            (RuleField::Success(false), RuleFieldFlags::Equal),
-            (
+            RuleFieldEntry::new(
+                RuleField::Arch(AUDIT_ARCH_X86_64),
+                RuleFieldFlags::Equal
+            ),
+            RuleFieldEntry::new(RuleField::Exit(-13), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
+                RuleField::Perm(all_permissions()),
+                RuleFieldFlags::Equal
+            ),
+            RuleFieldEntry::new(
+                RuleField::Success(false),
+                RuleFieldFlags::Equal
+            ),
+            RuleFieldEntry::new(
                 RuleField::Filterkey("netlink-audit-test".into()),
-                RuleFieldFlags::Equal,
+                RuleFieldFlags::Equal
             ),
         ]
     );
