@@ -5,15 +5,11 @@
 // regression is fixed.
 #![allow(uncommon_codepoints)]
 
-mod default;
 pub mod event;
 mod message;
 pub mod rules;
 pub mod status;
 
-// TODO: remove this re-export and use `netlink_packet_core::DefaultMessage`
-// once netlink-packet-core 1.0.0-rc3 (or later) provides it.
-pub use self::default::DefaultMessage;
 pub use self::event::AuditEventType;
 pub use self::message::AuditMessage;
 pub use self::rules::{
@@ -25,6 +21,7 @@ pub use self::status::{
     AuditFailureAction, AuditFeatureBitmap, AuditState, AuditStatus,
     StatusMessage,
 };
+pub use netlink_packet_core::DefaultMessage;
 
 #[cfg(all(test, not(target_endian = "big")))]
 mod tests;

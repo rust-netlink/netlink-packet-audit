@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{Emitable, EncodeError};
+use netlink_packet_core::{EmitWriter, Emitable, EncodeError};
 use zerocopy::IntoBytes;
 
 use crate::rules::{
@@ -103,7 +103,7 @@ impl RuleFields {
 }
 
 impl Emitable for RuleFields {
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         if let Some(raw) = &self.raw {
             out.extend_from_slice(raw);
             return Ok(());

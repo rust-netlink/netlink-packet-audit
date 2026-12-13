@@ -6,34 +6,6 @@ final `1.0.0` release.
 
 ## API decisions
 
-1. **Use `netlink_packet_core::DefaultMessage` for opaque audit messages**
-
-   `netlink-packet-core` 1.0.0-rc2 does not yet include `DefaultMessage`, so
-   this crate currently keeps a local copy. Core main has the matching type,
-   and `src/default.rs` already has TODOs for the migration.
-
-   Before final 1.0.0, release core with `DefaultMessage`, remove
-   `src/default.rs`, and re-export the core type. This avoids two incompatible
-   opaque message types across `netlink-packet-audit`,
-   `netlink-packet-route`, and generic netlink code.
-
-2. **Preserve unknown string-valued audit rule fields** (resolved)
-
-   The kernel rule wire format does not record whether an unknown field value
-   is numeric or a string length. If a rule contains exactly one unknown
-   field, the unclaimed bytes in the shared string buffer can only belong to
-   that field, so `RuleField::Unknown(RuleUnknownField)` stores the raw value
-   and those exact bytes while keeping later string fields aligned.
-   `RuleFields` carries the rule payload and `RuleFieldEntry` preserves each
-   field's comparison flags separately. `RuleMessage` remains an alias for
-   compatibility.
-
-   If multiple unknown fields could own the string data, or the field value
-   does not match the unclaimed byte count, `RuleMessage` keeps the complete
-   payload opaque. `RuleMessage::is_opaque` and `RuleMessage::raw` expose the
-   fallback, and `Emitable` re-emits it unchanged. Regression tests cover both
-   the single unknown string field and the ambiguous multi-field fallback.
-
 3. **Decide the scope of `AuditEventType` and `AuditMessage::Event`**
 
    `AuditEventType` currently covers audit message types 1300 through 1399.
