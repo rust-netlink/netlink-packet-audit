@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    parse_string, DecodeError, Emitable, EncodeError, ErrorContext,
-    NetlinkDeserializable, NetlinkHeader, NetlinkMessagePayload,
-    NetlinkPayload, Parseable, ParseableParametrized,
+    parse_string, DecodeError, DefaultMessage, EmitWriter, Emitable,
+    EncodeError, ErrorContext, NetlinkDeserializable, NetlinkHeader,
+    NetlinkMessagePayload, Parseable, ParseableParametrized,
 };
 
-use crate::{
-    default::DefaultMessage, event::AuditEventType, rules::RuleMessage,
-    StatusMessage,
-};
+use crate::{event::AuditEventType, rules::RuleMessage, StatusMessage};
 
 const AUDIT_GET: u16 = 1000;
 const AUDIT_SET: u16 = 1001;
@@ -89,21 +86,21 @@ impl AuditMessage {
 }
 
 impl Emitable for AuditMessage {
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         use self::AuditMessage::*;
 
         match self {
-            GetStatus(Some(ref msg)) => msg.emit(out),
-            SetStatus(ref msg) => msg.emit(out),
-            AddRule(ref msg) => msg.emit(out),
-            DelRule(ref msg) => msg.emit(out),
-            ListRules(Some(ref msg)) => msg.emit(out),
+            GetStatus(Some(ref msg)) => msg.emit_nested(out),
+            SetStatus(ref msg) => msg.emit_nested(out),
+            AddRule(ref msg) => msg.emit_nested(out),
+            DelRule(ref msg) => msg.emit_nested(out),
+            ListRules(Some(ref msg)) => msg.emit_nested(out),
             ListRules(None) | GetStatus(None) => Ok(()),
             Event { data, .. } => {
                 out.extend_from_slice(data.as_bytes());
                 Ok(())
             }
-            Other(message) => message.emit(out),
+            Other(message) => message.emit_nested(out),
         }
     }
 }
@@ -167,11 +164,5 @@ impl NetlinkDeserializable for AuditMessage {
         payload: &[u8],
     ) -> Result<Self, DecodeError> {
         AuditMessage::parse_with_param(payload, header.message_type)
-    }
-}
-
-impl From<AuditMessage> for NetlinkPayload<AuditMessage> {
-    fn from(message: AuditMessage) -> Self {
-        NetlinkPayload::InnerMessage(message)
     }
 }

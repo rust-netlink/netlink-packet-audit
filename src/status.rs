@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 use bitflags::bitflags;
-use netlink_packet_core::{DecodeError, Emitable, EncodeError, Parseable};
+use netlink_packet_core::{
+    DecodeError, EmitWriter, Emitable, EncodeError, Parseable,
+};
 use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout, Unaligned};
 
 const AUDIT_STATUS_ENABLED: u32 = 1;
@@ -232,7 +234,7 @@ impl Parseable<[u8]> for StatusMessage {
 }
 
 impl Emitable for StatusMessage {
-    fn emit_value(&self, out: &mut Vec<u8>) -> Result<(), EncodeError> {
+    fn emit_value(&self, out: &mut EmitWriter<'_>) -> Result<(), EncodeError> {
         let raw = StatusMessageBuffer::from(self);
         out.extend_from_slice(raw.as_bytes());
         Ok(())
