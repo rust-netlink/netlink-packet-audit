@@ -1,21 +1,9 @@
 # API stability plan
 
 The straightforward API and correctness cleanups are implemented. The items
-below record the remaining API decisions and one resolved decision before the
-final `1.0.0` release.
+below record the remaining API decisions before the final `1.0.0` release.
 
 ## API decisions
-
-3. **Decide the scope of `AuditEventType` and `AuditMessage::Event`**
-
-   `AuditEventType` currently covers audit message types 1300 through 1399.
-   Records in other kernel ranges, such as LSM 1400+, anomaly 1700+, and
-   integrity 1800+ records, are currently kept as raw
-   `AuditMessage::Other(DefaultMessage)` values.
-
-   If typed access to those records is required for 1.0, expand the enum and
-   event range now. If raw preservation is intentional, document the boundary
-   in the crate-level API docs.
 
 4. **Type the remaining fixed-domain rule fields**
 

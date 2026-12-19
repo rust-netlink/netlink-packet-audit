@@ -51,6 +51,17 @@ fn public_module_paths_are_available() {
     assert_eq!(status.enabled, AuditState::On);
 
     assert_eq!(u16::from(AuditEventType::Syscall), 1300);
+    assert_eq!(u16::from(AuditEventType::Avc), 1400);
+    assert_eq!(u16::from(AuditEventType::IntegrityData), 1800);
+    assert_eq!(u16::from(AuditEventType::Kernel), 2000);
+    assert_eq!(AuditEventType::from(1500), AuditEventType::Unknown(1500));
+
+    let event = AuditMessage::Event {
+        event_type: AuditEventType::LandlockAccess,
+        data: String::from("audit(1.2:3): test"),
+    };
+    assert!(event.is_event());
+    assert_eq!(event.message_type(), 1423);
 
     let message = AuditMessage::Other(DefaultMessage::new(1100, vec![]));
     assert!(matches!(message, AuditMessage::Other(_)));

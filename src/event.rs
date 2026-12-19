@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: MIT
 
+pub(crate) const AUDIT_EVENT_MESSAGE_MIN: u16 = 1300;
+pub(crate) const AUDIT_EVENT_MESSAGE_MAX: u16 = 2099;
+
+pub(crate) fn is_event_message_type(message_type: u16) -> bool {
+    (AUDIT_EVENT_MESSAGE_MIN..=AUDIT_EVENT_MESSAGE_MAX).contains(&message_type)
+}
+
 const AUDIT_SYSCALL: u16 = 1300;
 const AUDIT_PATH: u16 = 1302;
 const AUDIT_IPC: u16 = 1303;
@@ -38,7 +45,58 @@ const AUDIT_OPENAT2: u16 = 1337;
 const AUDIT_DM_CTRL: u16 = 1338;
 const AUDIT_DM_EVENT: u16 = 1339;
 const AUDIT_FSOPEN: u16 = 1340;
+const AUDIT_AVC: u16 = 1400;
+const AUDIT_SELINUX_ERR: u16 = 1401;
+const AUDIT_AVC_PATH: u16 = 1402;
+const AUDIT_MAC_POLICY_LOAD: u16 = 1403;
+const AUDIT_MAC_STATUS: u16 = 1404;
+const AUDIT_MAC_CONFIG_CHANGE: u16 = 1405;
+const AUDIT_MAC_UNLBL_ALLOW: u16 = 1406;
+const AUDIT_MAC_CIPSOV4_ADD: u16 = 1407;
+const AUDIT_MAC_CIPSOV4_DEL: u16 = 1408;
+const AUDIT_MAC_MAP_ADD: u16 = 1409;
+const AUDIT_MAC_MAP_DEL: u16 = 1410;
+const AUDIT_MAC_IPSEC_ADDSA: u16 = 1411;
+const AUDIT_MAC_IPSEC_DELSA: u16 = 1412;
+const AUDIT_MAC_IPSEC_ADDSPD: u16 = 1413;
+const AUDIT_MAC_IPSEC_DELSPD: u16 = 1414;
+const AUDIT_MAC_IPSEC_EVENT: u16 = 1415;
+const AUDIT_MAC_UNLBL_STCADD: u16 = 1416;
+const AUDIT_MAC_UNLBL_STCDEL: u16 = 1417;
+const AUDIT_MAC_CALIPSO_ADD: u16 = 1418;
+const AUDIT_MAC_CALIPSO_DEL: u16 = 1419;
+const AUDIT_IPE_ACCESS: u16 = 1420;
+const AUDIT_IPE_CONFIG_CHANGE: u16 = 1421;
+const AUDIT_IPE_POLICY_LOAD: u16 = 1422;
+const AUDIT_LANDLOCK_ACCESS: u16 = 1423;
+const AUDIT_LANDLOCK_DOMAIN: u16 = 1424;
+const AUDIT_MAC_TASK_CONTEXTS: u16 = 1425;
+const AUDIT_MAC_OBJ_CONTEXTS: u16 = 1426;
+const AUDIT_ANOM_PROMISCUOUS: u16 = 1700;
+const AUDIT_ANOM_ABEND: u16 = 1701;
+const AUDIT_ANOM_LINK: u16 = 1702;
+const AUDIT_ANOM_CREAT: u16 = 1703;
+const AUDIT_INTEGRITY_DATA: u16 = 1800;
+const AUDIT_INTEGRITY_METADATA: u16 = 1801;
+const AUDIT_INTEGRITY_STATUS: u16 = 1802;
+const AUDIT_INTEGRITY_HASH: u16 = 1803;
+const AUDIT_INTEGRITY_PCR: u16 = 1804;
+const AUDIT_INTEGRITY_RULE: u16 = 1805;
+const AUDIT_INTEGRITY_EVM_XATTR: u16 = 1806;
+const AUDIT_INTEGRITY_POLICY_RULE: u16 = 1807;
+const AUDIT_INTEGRITY_USERSPACE: u16 = 1808;
+const AUDIT_KERNEL: u16 = 2000;
 
+/// Type of a kernel-to-user audit record.
+///
+/// The kernel reserves audit message types `1300..=2099` for records sent to
+/// user space. Named variants correspond to the `AUDIT_*` message types in the
+/// Linux UAPI; unassigned message types in that range are represented by
+/// [`Self::Unknown`].
+///
+/// Message types outside this range are not represented by this enum. The
+/// message parser uses dedicated `AuditMessage` variants where supported and
+/// opaque `AuditMessage::Other` values otherwise.
 #[derive(Copy, Debug, PartialEq, Eq, Clone, Hash)]
 #[non_exhaustive]
 pub enum AuditEventType {
@@ -80,6 +138,48 @@ pub enum AuditEventType {
     DmCtrl,
     DmEvent,
     Fsopen,
+    Avc,
+    SelinuxErr,
+    AvcPath,
+    MacPolicyLoad,
+    MacStatus,
+    MacConfigChange,
+    MacUnlblAllow,
+    MacCipsov4Add,
+    MacCipsov4Del,
+    MacMapAdd,
+    MacMapDel,
+    MacIpsecAddSa,
+    MacIpsecDelSa,
+    MacIpsecAddSpd,
+    MacIpsecDelSpd,
+    MacIpsecEvent,
+    MacUnlblStcAdd,
+    MacUnlblStcDel,
+    MacCalipsoAdd,
+    MacCalipsoDel,
+    IpeAccess,
+    IpeConfigChange,
+    IpePolicyLoad,
+    LandlockAccess,
+    LandlockDomain,
+    MacTaskContexts,
+    MacObjContexts,
+    AnomPromiscuous,
+    AnomAbend,
+    AnomLink,
+    AnomCreat,
+    IntegrityData,
+    IntegrityMetadata,
+    IntegrityStatus,
+    IntegrityHash,
+    IntegrityPcr,
+    IntegrityRule,
+    IntegrityEvmXattr,
+    IntegrityPolicyRule,
+    IntegrityUserspace,
+    Kernel,
+    /// An audit message type without a dedicated variant.
     Unknown(u16),
 }
 
@@ -125,6 +225,47 @@ impl From<u16> for AuditEventType {
             AUDIT_DM_CTRL => DmCtrl,
             AUDIT_DM_EVENT => DmEvent,
             AUDIT_FSOPEN => Fsopen,
+            AUDIT_AVC => Avc,
+            AUDIT_SELINUX_ERR => SelinuxErr,
+            AUDIT_AVC_PATH => AvcPath,
+            AUDIT_MAC_POLICY_LOAD => MacPolicyLoad,
+            AUDIT_MAC_STATUS => MacStatus,
+            AUDIT_MAC_CONFIG_CHANGE => MacConfigChange,
+            AUDIT_MAC_UNLBL_ALLOW => MacUnlblAllow,
+            AUDIT_MAC_CIPSOV4_ADD => MacCipsov4Add,
+            AUDIT_MAC_CIPSOV4_DEL => MacCipsov4Del,
+            AUDIT_MAC_MAP_ADD => MacMapAdd,
+            AUDIT_MAC_MAP_DEL => MacMapDel,
+            AUDIT_MAC_IPSEC_ADDSA => MacIpsecAddSa,
+            AUDIT_MAC_IPSEC_DELSA => MacIpsecDelSa,
+            AUDIT_MAC_IPSEC_ADDSPD => MacIpsecAddSpd,
+            AUDIT_MAC_IPSEC_DELSPD => MacIpsecDelSpd,
+            AUDIT_MAC_IPSEC_EVENT => MacIpsecEvent,
+            AUDIT_MAC_UNLBL_STCADD => MacUnlblStcAdd,
+            AUDIT_MAC_UNLBL_STCDEL => MacUnlblStcDel,
+            AUDIT_MAC_CALIPSO_ADD => MacCalipsoAdd,
+            AUDIT_MAC_CALIPSO_DEL => MacCalipsoDel,
+            AUDIT_IPE_ACCESS => IpeAccess,
+            AUDIT_IPE_CONFIG_CHANGE => IpeConfigChange,
+            AUDIT_IPE_POLICY_LOAD => IpePolicyLoad,
+            AUDIT_LANDLOCK_ACCESS => LandlockAccess,
+            AUDIT_LANDLOCK_DOMAIN => LandlockDomain,
+            AUDIT_MAC_TASK_CONTEXTS => MacTaskContexts,
+            AUDIT_MAC_OBJ_CONTEXTS => MacObjContexts,
+            AUDIT_ANOM_PROMISCUOUS => AnomPromiscuous,
+            AUDIT_ANOM_ABEND => AnomAbend,
+            AUDIT_ANOM_LINK => AnomLink,
+            AUDIT_ANOM_CREAT => AnomCreat,
+            AUDIT_INTEGRITY_DATA => IntegrityData,
+            AUDIT_INTEGRITY_METADATA => IntegrityMetadata,
+            AUDIT_INTEGRITY_STATUS => IntegrityStatus,
+            AUDIT_INTEGRITY_HASH => IntegrityHash,
+            AUDIT_INTEGRITY_PCR => IntegrityPcr,
+            AUDIT_INTEGRITY_RULE => IntegrityRule,
+            AUDIT_INTEGRITY_EVM_XATTR => IntegrityEvmXattr,
+            AUDIT_INTEGRITY_POLICY_RULE => IntegrityPolicyRule,
+            AUDIT_INTEGRITY_USERSPACE => IntegrityUserspace,
+            AUDIT_KERNEL => Kernel,
             _ => Unknown(value),
         }
     }
@@ -172,6 +313,47 @@ impl From<AuditEventType> for u16 {
             DmCtrl => AUDIT_DM_CTRL,
             DmEvent => AUDIT_DM_EVENT,
             Fsopen => AUDIT_FSOPEN,
+            Avc => AUDIT_AVC,
+            SelinuxErr => AUDIT_SELINUX_ERR,
+            AvcPath => AUDIT_AVC_PATH,
+            MacPolicyLoad => AUDIT_MAC_POLICY_LOAD,
+            MacStatus => AUDIT_MAC_STATUS,
+            MacConfigChange => AUDIT_MAC_CONFIG_CHANGE,
+            MacUnlblAllow => AUDIT_MAC_UNLBL_ALLOW,
+            MacCipsov4Add => AUDIT_MAC_CIPSOV4_ADD,
+            MacCipsov4Del => AUDIT_MAC_CIPSOV4_DEL,
+            MacMapAdd => AUDIT_MAC_MAP_ADD,
+            MacMapDel => AUDIT_MAC_MAP_DEL,
+            MacIpsecAddSa => AUDIT_MAC_IPSEC_ADDSA,
+            MacIpsecDelSa => AUDIT_MAC_IPSEC_DELSA,
+            MacIpsecAddSpd => AUDIT_MAC_IPSEC_ADDSPD,
+            MacIpsecDelSpd => AUDIT_MAC_IPSEC_DELSPD,
+            MacIpsecEvent => AUDIT_MAC_IPSEC_EVENT,
+            MacUnlblStcAdd => AUDIT_MAC_UNLBL_STCADD,
+            MacUnlblStcDel => AUDIT_MAC_UNLBL_STCDEL,
+            MacCalipsoAdd => AUDIT_MAC_CALIPSO_ADD,
+            MacCalipsoDel => AUDIT_MAC_CALIPSO_DEL,
+            IpeAccess => AUDIT_IPE_ACCESS,
+            IpeConfigChange => AUDIT_IPE_CONFIG_CHANGE,
+            IpePolicyLoad => AUDIT_IPE_POLICY_LOAD,
+            LandlockAccess => AUDIT_LANDLOCK_ACCESS,
+            LandlockDomain => AUDIT_LANDLOCK_DOMAIN,
+            MacTaskContexts => AUDIT_MAC_TASK_CONTEXTS,
+            MacObjContexts => AUDIT_MAC_OBJ_CONTEXTS,
+            AnomPromiscuous => AUDIT_ANOM_PROMISCUOUS,
+            AnomAbend => AUDIT_ANOM_ABEND,
+            AnomLink => AUDIT_ANOM_LINK,
+            AnomCreat => AUDIT_ANOM_CREAT,
+            IntegrityData => AUDIT_INTEGRITY_DATA,
+            IntegrityMetadata => AUDIT_INTEGRITY_METADATA,
+            IntegrityStatus => AUDIT_INTEGRITY_STATUS,
+            IntegrityHash => AUDIT_INTEGRITY_HASH,
+            IntegrityPcr => AUDIT_INTEGRITY_PCR,
+            IntegrityRule => AUDIT_INTEGRITY_RULE,
+            IntegrityEvmXattr => AUDIT_INTEGRITY_EVM_XATTR,
+            IntegrityPolicyRule => AUDIT_INTEGRITY_POLICY_RULE,
+            IntegrityUserspace => AUDIT_INTEGRITY_USERSPACE,
+            Kernel => AUDIT_KERNEL,
             Unknown(value) => value,
         }
     }

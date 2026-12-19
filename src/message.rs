@@ -6,16 +6,17 @@ use netlink_packet_core::{
     NetlinkMessagePayload, Parseable, ParseableParametrized,
 };
 
-use crate::{event::AuditEventType, rules::RuleMessage, StatusMessage};
+use crate::{
+    event::{is_event_message_type, AuditEventType},
+    rules::RuleMessage,
+    StatusMessage,
+};
 
 const AUDIT_GET: u16 = 1000;
 const AUDIT_SET: u16 = 1001;
 const AUDIT_ADD_RULE: u16 = 1011;
 const AUDIT_DEL_RULE: u16 = 1012;
 const AUDIT_LIST_RULES: u16 = 1013;
-
-const AUDIT_EVENT_MESSAGE_MIN: u16 = 1300;
-const AUDIT_EVENT_MESSAGE_MAX: u16 = 1399;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
@@ -25,23 +26,22 @@ pub enum AuditMessage {
     AddRule(RuleMessage),
     DelRule(RuleMessage),
     ListRules(Option<RuleMessage>),
-    /// Event message (message types 1300 through 1399). This includes the
-    /// following message types (this list is non-exhaustive, and not
-    /// really kept up to date): `AUDIT_SYSCALL`, `AUDIT_PATH`,
-    /// `AUDIT_IPC`, `AUDIT_SOCKETCALL`, `AUDIT_CONFIG_CHANGE`,
-    /// `AUDIT_SOCKADDR`, `AUDIT_CWD`, `AUDIT_EXECVE`,
-    /// `AUDIT_IPC_SET_PERM`, `AUDIT_MQ_OPEN`, `AUDIT_MQ_SENDRECV`,
-    /// `AUDIT_MQ_NOTIFY`, `AUDIT_MQ_GETSETATTR`, `AUDIT_KERNEL_OTHER`,
-    /// `AUDIT_FD_PAIR`, `AUDIT_OBJ_PID`, `AUDIT_TTY`, `AUDIT_EOE`,
-    /// `AUDIT_BPRM_FCAPS`, `AUDIT_CAPSET`, `AUDIT_MMAP`,
-    /// `AUDIT_NETFILTER_PKT`, `AUDIT_NETFILTER_CFG`, `AUDIT_SECCOMP`,
-    /// `AUDIT_PROCTITLE`, `AUDIT_FEATURE_CHANGE`, `AUDIT_REPLACE`,
-    /// `AUDIT_KERN_MODULE`, `AUDIT_FANOTIFY`.
+    /// A kernel-to-user audit event record.
+    ///
+    /// The kernel reserves audit message types `1300..=2099` for records sent
+    /// to user space. Known message types use named [`AuditEventType`]
+    /// variants, while unassigned types in this range use
+    /// [`AuditEventType::Unknown`]. The event data is the textual audit record
+    /// payload.
     Event {
         event_type: AuditEventType,
         data: String,
     },
-    /// All the other messages are preserved as opaque messages.
+    /// All other messages are preserved as opaque messages.
+    ///
+    /// This includes user-space and audit-daemon message ranges, unsupported
+    /// audit control messages, and unrecognized message types outside the
+    /// kernel event range.
     Other(DefaultMessage),
 }
 
@@ -135,9 +135,7 @@ impl ParseableParametrized<[u8], u16> for AuditMessage {
                 RuleMessage::parse(buf)
                     .context("failed to parse AUDIT_LIST_RULES message")?,
             )),
-            i if (AUDIT_EVENT_MESSAGE_MIN..=AUDIT_EVENT_MESSAGE_MAX)
-                .contains(&i) =>
-            {
+            i if is_event_message_type(i) => {
                 let data = parse_string(buf).context(
                     "failed to parse audit event data as a valid string",
                 )?;
