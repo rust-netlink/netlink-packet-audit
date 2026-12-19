@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{Emitable, NetlinkMessage, NetlinkPayload};
+use netlink_packet_core::{
+    Emitable, NetlinkMessage, NetlinkPayload, ParseableParametrized,
+};
 
 use crate::{AuditEventType, AuditMessage, DefaultMessage};
 
@@ -65,6 +67,180 @@ fn test_event_other() {
     let mut buffer = Vec::new();
     expected.emit(&mut buffer).unwrap();
     assert_eq!(buffer.as_slice(), &EVENT_OTHER_BYTES[..]);
+}
+
+fn event_message(
+    message_type: u16,
+    data: &str,
+) -> NetlinkMessage<AuditMessage> {
+    NetlinkMessage::new(
+        header(u32::try_from(16 + data.len()).unwrap(), message_type, 0, 0),
+        NetlinkPayload::from(AuditMessage::Event {
+            event_type: message_type.into(),
+            data: data.to_owned(),
+        }),
+    )
+}
+
+#[test]
+fn test_audit_event_type_mappings() {
+    use AuditEventType::*;
+
+    let known_types = [
+        (1300, Syscall),
+        (1302, Path),
+        (1303, Ipc),
+        (1304, Socketcall),
+        (1305, ConfigChange),
+        (1306, Sockaddr),
+        (1307, Cwd),
+        (1309, Execve),
+        (1311, IpcSetPerm),
+        (1312, MqOpen),
+        (1313, MqSendRecv),
+        (1314, MqNotify),
+        (1315, MqGetSetAttr),
+        (1316, KernelOther),
+        (1317, FdPair),
+        (1318, ObjPid),
+        (1319, Tty),
+        (1320, Eoe),
+        (1321, BprmFcaps),
+        (1322, Capset),
+        (1323, Mmap),
+        (1324, NetfilterPkt),
+        (1325, NetfilterCfg),
+        (1326, Seccomp),
+        (1327, Proctitle),
+        (1328, FeatureChange),
+        (1329, Replace),
+        (1330, KernModule),
+        (1331, Fanotify),
+        (1332, TimeInjOffset),
+        (1333, TimeAdjNtpVal),
+        (1334, Bpf),
+        (1335, EventListener),
+        (1336, UringOp),
+        (1337, Openat2),
+        (1338, DmCtrl),
+        (1339, DmEvent),
+        (1340, Fsopen),
+        (1400, Avc),
+        (1401, SelinuxErr),
+        (1402, AvcPath),
+        (1403, MacPolicyLoad),
+        (1404, MacStatus),
+        (1405, MacConfigChange),
+        (1406, MacUnlblAllow),
+        (1407, MacCipsov4Add),
+        (1408, MacCipsov4Del),
+        (1409, MacMapAdd),
+        (1410, MacMapDel),
+        (1411, MacIpsecAddSa),
+        (1412, MacIpsecDelSa),
+        (1413, MacIpsecAddSpd),
+        (1414, MacIpsecDelSpd),
+        (1415, MacIpsecEvent),
+        (1416, MacUnlblStcAdd),
+        (1417, MacUnlblStcDel),
+        (1418, MacCalipsoAdd),
+        (1419, MacCalipsoDel),
+        (1420, IpeAccess),
+        (1421, IpeConfigChange),
+        (1422, IpePolicyLoad),
+        (1423, LandlockAccess),
+        (1424, LandlockDomain),
+        (1425, MacTaskContexts),
+        (1426, MacObjContexts),
+        (1700, AnomPromiscuous),
+        (1701, AnomAbend),
+        (1702, AnomLink),
+        (1703, AnomCreat),
+        (1800, IntegrityData),
+        (1801, IntegrityMetadata),
+        (1802, IntegrityStatus),
+        (1803, IntegrityHash),
+        (1804, IntegrityPcr),
+        (1805, IntegrityRule),
+        (1806, IntegrityEvmXattr),
+        (1807, IntegrityPolicyRule),
+        (1808, IntegrityUserspace),
+        (2000, Kernel),
+    ];
+
+    for (message_type, event_type) in known_types {
+        assert_eq!(u16::from(event_type), message_type);
+        assert_eq!(AuditEventType::from(message_type), event_type);
+    }
+
+    assert_eq!(AuditEventType::from(1301), Unknown(1301));
+    assert_eq!(u16::from(Unknown(1301)), 1301);
+}
+
+#[test]
+fn test_extended_event_ranges() {
+    use AuditEventType::*;
+
+    for (message_type, event_type) in [
+        (1300, Syscall),
+        (1340, Fsopen),
+        (1400, Avc),
+        (1426, MacObjContexts),
+        (1500, Unknown(1500)),
+        (1701, AnomAbend),
+        (1800, IntegrityData),
+        (2000, Kernel),
+        (2099, Unknown(2099)),
+    ] {
+        let expected = event_message(message_type, "audit(1.2:3): test");
+        let mut buffer = Vec::new();
+        expected.emit(&mut buffer).unwrap();
+
+        let parsed =
+            NetlinkMessage::<AuditMessage>::deserialize(&buffer).unwrap();
+        assert_eq!(parsed, expected);
+        assert_eq!(parsed.payload.message_type(), message_type);
+
+        let NetlinkPayload::InnerMessage(message) = &parsed.payload else {
+            panic!("expected an audit inner message");
+        };
+        assert!(message.is_event());
+        assert_eq!(message.message_type(), message_type);
+
+        let AuditMessage::Event {
+            event_type: parsed_type,
+            ..
+        } = message
+        else {
+            panic!("expected an audit event");
+        };
+        assert_eq!(*parsed_type, event_type);
+    }
+}
+
+#[test]
+fn test_non_event_messages_remain_opaque() {
+    let raw_payload = [0xff, 0x00, 0xfe];
+
+    for message_type in [1106, 1299, 2100, 2999] {
+        let message =
+            AuditMessage::parse_with_param(&raw_payload, message_type).unwrap();
+        assert!(!message.is_event());
+
+        let AuditMessage::Other(other) = message else {
+            panic!("expected opaque message for type {message_type}");
+        };
+        assert_eq!(other.message_type(), message_type);
+        assert_eq!(other.payload(), raw_payload.as_slice());
+    }
+}
+
+#[test]
+fn test_event_data_must_be_utf8() {
+    for message_type in [1400, 1700, 1800, 2000] {
+        assert!(AuditMessage::parse_with_param(&[0xff, 0xfe], message_type)
+            .is_err());
+    }
 }
 
 const EVENT_SYSCALL_BYTES: [u8; 280] = [
