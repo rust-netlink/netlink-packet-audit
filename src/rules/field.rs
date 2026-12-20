@@ -3,7 +3,7 @@
 use bitflags::bitflags;
 use netlink_packet_core::DecodeError;
 
-use crate::rules::{AuditAddressFamily, AuditArch};
+use crate::rules::{AuditAddressFamily, AuditArch, AuditFileType};
 
 pub(crate) const MAX_FIELDS: usize = 64;
 
@@ -203,7 +203,7 @@ pub enum RuleField {
     Exit(i32),
     Success(bool),
     Perm(AuditPermissions),
-    Filetype(u32),
+    Filetype(AuditFileType),
     ObjUid(u32),
     ObjGid(u32),
     FieldCompare(AuditFieldCompare),
@@ -386,9 +386,10 @@ impl RuleField {
             | Fsgid(value) | Loginuid(value) | Pers(value) | Msgtype(value)
             | Ppid(value) | Sessionid(value) | Fstype(value)
             | Devmajor(value) | Devminor(value) | Inode(value)
-            | Filetype(value) | ObjUid(value) | ObjGid(value) | Arg0(value)
-            | Arg1(value) | Arg2(value) | Arg3(value) => *value,
+            | ObjUid(value) | ObjGid(value) | Arg0(value) | Arg1(value)
+            | Arg2(value) | Arg3(value) => *value,
             Arch(value) => u32::from(*value),
+            Filetype(value) => u32::from(*value),
             SaddrFam(value) => u32::from(*value),
             LoginuidSet(value) => u32::from(*value),
             Exit(value) => *value as u32,
@@ -466,7 +467,7 @@ impl RuleField {
             AUDIT_EXIT => Exit(value as i32),
             AUDIT_SUCCESS => Success(value != 0),
             AUDIT_PERM => Perm(AuditPermissions::from_bits_retain(value)),
-            AUDIT_FILETYPE => Filetype(value),
+            AUDIT_FILETYPE => Filetype(value.into()),
             AUDIT_OBJ_UID => ObjUid(value),
             AUDIT_OBJ_GID => ObjGid(value),
             AUDIT_FIELD_COMPARE => FieldCompare(value.into()),

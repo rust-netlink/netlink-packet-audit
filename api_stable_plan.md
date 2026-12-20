@@ -5,15 +5,7 @@ below record the remaining API decisions before the final `1.0.0` release.
 
 ## API decisions
 
-4. **Type the remaining fixed-domain rule fields**
-
-   `RuleField::Arch`, `RuleField::SaddrFam`, and `RuleField::Filetype` still
-   use raw `u32` values. Changing these variant payloads is API-breaking, so
-   decide before final 1.0.0 whether to add architecture, address-family, or
-   file-type newtypes or enums. Raw values remain a valid choice if callers
-   are expected to supply platform-specific constants.
-
-5. **Narrow the `RuleSyscalls` iteration API**
+4. **Narrow the `RuleSyscalls` iteration API**
 
    `RuleSyscallsIter` is still re-exported from the crate root and remains
    part of the public API. The mutable-reference `IntoIterator` implementation
@@ -22,7 +14,7 @@ below record the remaining API decisions before the final `1.0.0` release.
    `TryFrom<&[u8]>` for `RuleSyscalls` in addition to the existing
    `from_slice` constructor.
 
-6. **Decide whether rule path fields may contain non-UTF-8 bytes**
+5. **Decide whether rule path fields may contain non-UTF-8 bytes**
 
    Rule string fields are now parsed with strict UTF-8 instead of lossy
    conversion. This prevents silent corruption, but invalid UTF-8 paths or

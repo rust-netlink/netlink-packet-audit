@@ -5,6 +5,7 @@ mod address_family;
 mod arch;
 mod buffer;
 mod field;
+mod file_type;
 mod flags;
 mod rule;
 mod syscalls;
@@ -19,6 +20,7 @@ pub use self::field::{
     AuditFieldCompare, AuditPermissions, RuleField, RuleFieldFlags,
     RuleUnknownField,
 };
+pub use self::file_type::AuditFileType;
 pub use self::flags::{RuleFilter, RuleFlags};
 pub use self::rule::{RuleFieldEntry, RuleFields, RuleMessage};
 pub use self::syscalls::{RuleSyscalls, RuleSyscallsIter};
