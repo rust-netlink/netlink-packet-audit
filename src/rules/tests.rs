@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 
-#[cfg(not(target_endian = "big"))]
-use netlink_packet_core::DecodeErrorKind;
 use netlink_packet_core::{Emitable, Parseable};
 use zerocopy::{FromBytes, IntoBytes};
 
@@ -92,7 +90,7 @@ fn saddr_fam_rule_round_trip() {
 
     assert_eq!(RuleField::SaddrFam(AuditAddressFamily::Inet).kind(), 113);
     assert_eq!(
-        RuleField::from_kind(113, 2, String::new()).unwrap(),
+        RuleField::from_kind(113, 2, &[]).unwrap(),
         RuleField::SaddrFam(AuditAddressFamily::Inet)
     );
 
@@ -101,7 +99,85 @@ fn saddr_fam_rule_round_trip() {
     assert_eq!(RuleMessage::parse(&buf).unwrap(), rule);
 }
 
-#[cfg(not(target_endian = "big"))]
+#[test]
+fn non_utf8_string_fields_round_trip() {
+    let raw = b"/tmp/non-utf8-\xff".to_vec();
+    let mut rule = RuleMessage::new();
+    rule.flags = RuleFlags::new(RuleFilter::Exit, false);
+    rule.action = RuleAction::Always;
+    rule.fields = vec![
+        RuleFieldEntry::new(
+            RuleField::ExeRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::WatchRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::DirRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::FilterkeyRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::SubjUserRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::SubjRoleRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::SubjTypeRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::SubjSenRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::SubjClrRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::ObjUserRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::ObjRoleRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::ObjTypeRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::ObjLevLowRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::ObjLevHighRaw(raw.clone()),
+            RuleFieldFlags::Equal,
+        ),
+    ];
+    rule.syscalls.set(42);
+
+    assert_eq!(
+        RuleField::from_kind(105, raw.len() as u32, &raw).unwrap(),
+        RuleField::WatchRaw(raw.clone())
+    );
+    assert_eq!(
+        RuleField::from_kind(105, 5, b"/tmp/").unwrap(),
+        RuleField::Watch("/tmp/".into())
+    );
+
+    let mut buf = Vec::new();
+    rule.emit(&mut buf).unwrap();
+    assert_eq!(RuleMessage::parse(&buf).unwrap(), rule);
+}
 const M1_BYTES: [u8; 1051] = [
     // len = 1051
     0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00,
@@ -382,12 +458,23 @@ const M3_BYTES: [u8; 1046] = [
 
 #[test]
 #[cfg(not(target_endian = "big"))]
-fn invalid_utf8_rule_string_returns_error() {
+fn invalid_utf8_rule_string_round_trip() {
     let mut payload = M3_BYTES.to_vec();
     *payload.last_mut().unwrap() = 0xff;
 
-    let error = RuleMessage::parse(&payload).unwrap_err();
-    assert_eq!(error.kind(), DecodeErrorKind::InvalidUtf8);
+    let parsed = RuleMessage::parse(&payload).unwrap();
+    assert!(!parsed.is_opaque());
+    assert_eq!(
+        parsed.fields[1],
+        RuleFieldEntry::new(
+            RuleField::FilterkeyRaw(b"bypas\xff".to_vec()),
+            RuleFieldFlags::Equal,
+        )
+    );
+
+    let mut emitted = Vec::new();
+    parsed.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, payload);
 }
 
 #[test]
@@ -458,7 +545,7 @@ fn unknown_rule_field_round_trip() {
     assert_eq!(RuleField::Unknown(unknown.clone()).kind(), 250);
     assert_eq!(RuleField::Unknown(unknown.clone()).value(), 1234);
     assert_eq!(
-        RuleField::from_kind(250, 1234, String::new()).unwrap(),
+        RuleField::from_kind(250, 1234, &[]).unwrap(),
         RuleField::Unknown(unknown)
     );
 
