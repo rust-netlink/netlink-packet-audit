@@ -8,9 +8,9 @@ use zerocopy::{FromBytes, IntoBytes};
 use crate::rules::{
     buffer::{RuleMessageBuffer, RULE_BUF_MIN_LEN},
     field::MAX_FIELDS,
-    AuditArch, AuditFieldCompare, AuditPermissions, RuleAction, RuleField,
-    RuleFieldEntry, RuleFieldFlags, RuleFilter, RuleFlags, RuleMessage,
-    RuleSyscalls, RuleUnknownField,
+    AuditAddressFamily, AuditArch, AuditFieldCompare, AuditPermissions,
+    RuleAction, RuleField, RuleFieldEntry, RuleFieldFlags, RuleFilter,
+    RuleFlags, RuleMessage, RuleSyscalls, RuleUnknownField,
 };
 
 fn all_permissions() -> AuditPermissions {
@@ -79,7 +79,10 @@ fn saddr_fam_rule_round_trip() {
             RuleField::Arch(AuditArch::X86_64),
             RuleFieldFlags::Equal,
         ),
-        RuleFieldEntry::new(RuleField::SaddrFam(2), RuleFieldFlags::Equal),
+        RuleFieldEntry::new(
+            RuleField::SaddrFam(AuditAddressFamily::Inet),
+            RuleFieldFlags::Equal,
+        ),
         RuleFieldEntry::new(
             RuleField::Filterkey("npa_saddr_tmp".into()),
             RuleFieldFlags::Equal,
@@ -87,10 +90,10 @@ fn saddr_fam_rule_round_trip() {
     ];
     rule.syscalls.set(42);
 
-    assert_eq!(RuleField::SaddrFam(2).kind(), 113);
+    assert_eq!(RuleField::SaddrFam(AuditAddressFamily::Inet).kind(), 113);
     assert_eq!(
         RuleField::from_kind(113, 2, String::new()).unwrap(),
-        RuleField::SaddrFam(2)
+        RuleField::SaddrFam(AuditAddressFamily::Inet)
     );
 
     let mut buf = Vec::new();
