@@ -1,7 +1,8 @@
 # API stability plan
 
 The straightforward API and correctness cleanups are implemented. The items
-below record the remaining API decisions before the final `1.0.0` release.
+below record resolved and remaining API decisions before the final `1.0.0`
+release.
 
 ## API decisions
 
@@ -14,13 +15,11 @@ below record the remaining API decisions before the final `1.0.0` release.
    `TryFrom<&[u8]>` for `RuleSyscalls` in addition to the existing
    `from_slice` constructor.
 
-5. **Decide whether rule path fields may contain non-UTF-8 bytes**
+5. **Preserve non-UTF-8 rule string fields (resolved)**
 
-   Rule string fields are now parsed with strict UTF-8 instead of lossy
-   conversion. This prevents silent corruption, but invalid UTF-8 paths or
-   labels still fail decoding. If byte-exact path handling is required, switch
-   the path-like rule fields to raw bytes or a dedicated path type before the
-   final 1.0.0 release.
+   Known string fields keep valid UTF-8 in their regular `String` variants and
+   preserve invalid UTF-8 bytes in corresponding `*Raw` variants. This keeps
+   the common API ergonomic while permitting byte-exact round trips.
 
 ## Release tasks
 

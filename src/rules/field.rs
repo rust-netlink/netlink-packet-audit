@@ -177,6 +177,11 @@ impl From<AuditFieldCompare> for u32 {
     }
 }
 
+/// Audit rule field.
+///
+/// String fields use their normal `String` variant when the wire bytes are
+/// valid UTF-8. The corresponding `*Raw` variant preserves the original bytes
+/// when UTF-8 decoding fails.
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub enum RuleField {
@@ -208,6 +213,7 @@ pub enum RuleField {
     ObjGid(u32),
     FieldCompare(AuditFieldCompare),
     Exe(String),
+    ExeRaw(Vec<u8>),
     SaddrFam(AuditAddressFamily),
     Arg0(u32),
     Arg1(u32),
@@ -215,20 +221,33 @@ pub enum RuleField {
     Arg3(u32),
 
     Watch(String),
+    WatchRaw(Vec<u8>),
     Dir(String),
+    DirRaw(Vec<u8>),
     Filterkey(String),
+    FilterkeyRaw(Vec<u8>),
 
     SubjUser(String),
+    SubjUserRaw(Vec<u8>),
     SubjRole(String),
+    SubjRoleRaw(Vec<u8>),
     SubjType(String),
+    SubjTypeRaw(Vec<u8>),
     SubjSen(String),
+    SubjSenRaw(Vec<u8>),
     SubjClr(String),
+    SubjClrRaw(Vec<u8>),
 
     ObjUser(String),
+    ObjUserRaw(Vec<u8>),
     ObjRole(String),
+    ObjRoleRaw(Vec<u8>),
     ObjType(String),
+    ObjTypeRaw(Vec<u8>),
     ObjLevLow(String),
+    ObjLevLowRaw(Vec<u8>),
     ObjLevHigh(String),
+    ObjLevHighRaw(Vec<u8>),
 
     /// An unknown rule field.
     ///
@@ -355,25 +374,25 @@ impl RuleField {
             ObjUid(_) => AUDIT_OBJ_UID,
             ObjGid(_) => AUDIT_OBJ_GID,
             FieldCompare(_) => AUDIT_FIELD_COMPARE,
-            Exe(_) => AUDIT_EXE,
+            Exe(_) | ExeRaw(_) => AUDIT_EXE,
             SaddrFam(_) => AUDIT_SADDR_FAM,
             Arg0(_) => AUDIT_ARG0,
             Arg1(_) => AUDIT_ARG1,
             Arg2(_) => AUDIT_ARG2,
             Arg3(_) => AUDIT_ARG3,
-            Watch(_) => AUDIT_WATCH,
-            Dir(_) => AUDIT_DIR,
-            Filterkey(_) => AUDIT_FILTERKEY,
-            SubjUser(_) => AUDIT_SUBJ_USER,
-            SubjRole(_) => AUDIT_SUBJ_ROLE,
-            SubjType(_) => AUDIT_SUBJ_TYPE,
-            SubjSen(_) => AUDIT_SUBJ_SEN,
-            SubjClr(_) => AUDIT_SUBJ_CLR,
-            ObjUser(_) => AUDIT_OBJ_USER,
-            ObjRole(_) => AUDIT_OBJ_ROLE,
-            ObjType(_) => AUDIT_OBJ_TYPE,
-            ObjLevLow(_) => AUDIT_OBJ_LEV_LOW,
-            ObjLevHigh(_) => AUDIT_OBJ_LEV_HIGH,
+            Watch(_) | WatchRaw(_) => AUDIT_WATCH,
+            Dir(_) | DirRaw(_) => AUDIT_DIR,
+            Filterkey(_) | FilterkeyRaw(_) => AUDIT_FILTERKEY,
+            SubjUser(_) | SubjUserRaw(_) => AUDIT_SUBJ_USER,
+            SubjRole(_) | SubjRoleRaw(_) => AUDIT_SUBJ_ROLE,
+            SubjType(_) | SubjTypeRaw(_) => AUDIT_SUBJ_TYPE,
+            SubjSen(_) | SubjSenRaw(_) => AUDIT_SUBJ_SEN,
+            SubjClr(_) | SubjClrRaw(_) => AUDIT_SUBJ_CLR,
+            ObjUser(_) | ObjUserRaw(_) => AUDIT_OBJ_USER,
+            ObjRole(_) | ObjRoleRaw(_) => AUDIT_OBJ_ROLE,
+            ObjType(_) | ObjTypeRaw(_) => AUDIT_OBJ_TYPE,
+            ObjLevLow(_) | ObjLevLowRaw(_) => AUDIT_OBJ_LEV_LOW,
+            ObjLevHigh(_) | ObjLevHighRaw(_) => AUDIT_OBJ_LEV_HIGH,
             Unknown(field) => field.kind(),
         }
     }
@@ -396,10 +415,13 @@ impl RuleField {
             Success(value) => u32::from(*value),
             Perm(value) => value.bits(),
             FieldCompare(value) => (*value).into(),
-            Watch(_) | Dir(_) | Filterkey(_) | SubjUser(_) | SubjRole(_)
-            | SubjType(_) | SubjSen(_) | SubjClr(_) | ObjUser(_)
-            | ObjRole(_) | ObjType(_) | ObjLevLow(_) | ObjLevHigh(_)
-            | Exe(_) => 0,
+            Watch(_) | WatchRaw(_) | Dir(_) | DirRaw(_) | Filterkey(_)
+            | FilterkeyRaw(_) | SubjUser(_) | SubjUserRaw(_) | SubjRole(_)
+            | SubjRoleRaw(_) | SubjType(_) | SubjTypeRaw(_) | SubjSen(_)
+            | SubjSenRaw(_) | SubjClr(_) | SubjClrRaw(_) | ObjUser(_)
+            | ObjUserRaw(_) | ObjRole(_) | ObjRoleRaw(_) | ObjType(_)
+            | ObjTypeRaw(_) | ObjLevLow(_) | ObjLevLowRaw(_)
+            | ObjLevHigh(_) | ObjLevHighRaw(_) | Exe(_) | ExeRaw(_) => 0,
             Unknown(field) => field.wire_value(),
         }
     }
@@ -412,6 +434,11 @@ impl RuleField {
             | SubjClr(value) | ObjUser(value) | ObjRole(value)
             | ObjType(value) | ObjLevLow(value) | ObjLevHigh(value)
             | Exe(value) => Some(value.as_bytes()),
+            WatchRaw(value) | DirRaw(value) | FilterkeyRaw(value)
+            | SubjUserRaw(value) | SubjRoleRaw(value) | SubjTypeRaw(value)
+            | SubjSenRaw(value) | SubjClrRaw(value) | ObjUserRaw(value)
+            | ObjRoleRaw(value) | ObjTypeRaw(value) | ObjLevLowRaw(value)
+            | ObjLevHighRaw(value) | ExeRaw(value) => Some(value),
             Unknown(field) => field.buffer(),
             _ => None,
         }
@@ -440,9 +467,19 @@ impl RuleField {
     pub(crate) fn from_kind(
         kind: u32,
         value: u32,
-        string: String,
+        bytes: &[u8],
     ) -> Result<Self, DecodeError> {
         use self::RuleField::*;
+
+        macro_rules! string_field {
+            ($string:ident, $raw:ident) => {
+                match std::str::from_utf8(bytes) {
+                    Ok(string) => $string(string.to_owned()),
+                    Err(_) => $raw(bytes.to_vec()),
+                }
+            };
+        }
+
         Ok(match kind {
             AUDIT_PID => Pid(value),
             AUDIT_UID => Uid(value),
@@ -471,25 +508,27 @@ impl RuleField {
             AUDIT_OBJ_UID => ObjUid(value),
             AUDIT_OBJ_GID => ObjGid(value),
             AUDIT_FIELD_COMPARE => FieldCompare(value.into()),
-            AUDIT_EXE => Exe(string),
+            AUDIT_EXE => string_field!(Exe, ExeRaw),
             AUDIT_SADDR_FAM => SaddrFam(value.into()),
             AUDIT_ARG0 => Arg0(value),
             AUDIT_ARG1 => Arg1(value),
             AUDIT_ARG2 => Arg2(value),
             AUDIT_ARG3 => Arg3(value),
-            AUDIT_WATCH => Watch(string),
-            AUDIT_DIR => Dir(string),
-            AUDIT_FILTERKEY => Filterkey(string),
-            AUDIT_SUBJ_USER => SubjUser(string),
-            AUDIT_SUBJ_ROLE => SubjRole(string),
-            AUDIT_SUBJ_TYPE => SubjType(string),
-            AUDIT_SUBJ_SEN => SubjSen(string),
-            AUDIT_SUBJ_CLR => SubjClr(string),
-            AUDIT_OBJ_USER => ObjUser(string),
-            AUDIT_OBJ_ROLE => ObjRole(string),
-            AUDIT_OBJ_TYPE => ObjType(string),
-            AUDIT_OBJ_LEV_LOW => ObjLevLow(string),
-            AUDIT_OBJ_LEV_HIGH => ObjLevHigh(string),
+            AUDIT_WATCH => string_field!(Watch, WatchRaw),
+            AUDIT_DIR => string_field!(Dir, DirRaw),
+            AUDIT_FILTERKEY => string_field!(Filterkey, FilterkeyRaw),
+            AUDIT_SUBJ_USER => string_field!(SubjUser, SubjUserRaw),
+            AUDIT_SUBJ_ROLE => string_field!(SubjRole, SubjRoleRaw),
+            AUDIT_SUBJ_TYPE => string_field!(SubjType, SubjTypeRaw),
+            AUDIT_SUBJ_SEN => string_field!(SubjSen, SubjSenRaw),
+            AUDIT_SUBJ_CLR => string_field!(SubjClr, SubjClrRaw),
+            AUDIT_OBJ_USER => string_field!(ObjUser, ObjUserRaw),
+            AUDIT_OBJ_ROLE => string_field!(ObjRole, ObjRoleRaw),
+            AUDIT_OBJ_TYPE => string_field!(ObjType, ObjTypeRaw),
+            AUDIT_OBJ_LEV_LOW => string_field!(ObjLevLow, ObjLevLowRaw),
+            AUDIT_OBJ_LEV_HIGH => {
+                string_field!(ObjLevHigh, ObjLevHighRaw)
+            }
             _ => Unknown(RuleUnknownField::numeric(kind, value)),
         })
     }

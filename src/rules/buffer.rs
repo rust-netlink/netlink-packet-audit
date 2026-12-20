@@ -2,7 +2,7 @@
 
 use std::mem::size_of;
 
-use netlink_packet_core::{DecodeError, DecodeErrorKind, Parseable};
+use netlink_packet_core::{DecodeError, Parseable};
 use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout, Unaligned};
 
 use crate::rules::{
@@ -90,7 +90,7 @@ impl Parseable<[u8]> for RuleFields {
             if RuleField::is_string_kind(kind) {
                 known_string_bytes += u64::from(value);
             } else if matches!(
-                RuleField::from_kind(kind, value, String::new())?,
+                RuleField::from_kind(kind, value, &[])?,
                 RuleField::Unknown(_)
             ) {
                 unknown_count += 1;
@@ -181,19 +181,9 @@ impl Parseable<[u8]> for RuleFields {
                     ))
                 })?;
                 offset = str_end;
-                let string =
-                    String::from_utf8(string.to_vec()).map_err(|error| {
-                        DecodeError::new(
-                            DecodeErrorKind::InvalidUtf8,
-                            format!(
-                                "failed to decode field type={kind} \
-                                string as UTF-8: {error}"
-                            ),
-                        )
-                    })?;
                 RuleField::from_kind(kind, value, string)?
             } else {
-                RuleField::from_kind(kind, value, String::new())?
+                RuleField::from_kind(kind, value, &[])?
             };
             rule.fields.push(RuleFieldEntry::new(field, flags));
         }
