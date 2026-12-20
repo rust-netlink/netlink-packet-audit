@@ -3,9 +3,10 @@
 use netlink_packet_audit::{
     event::AuditEventType,
     rules::{
-        AuditAddressFamily, AuditArch, AuditFieldCompare, AuditPermissions,
-        RuleAction, RuleField, RuleFieldEntry, RuleFieldFlags, RuleFields,
-        RuleFilter, RuleFlags, RuleMessage, RuleSyscalls, RuleUnknownField,
+        AuditAddressFamily, AuditArch, AuditFieldCompare, AuditFileType,
+        AuditPermissions, RuleAction, RuleField, RuleFieldEntry,
+        RuleFieldFlags, RuleFields, RuleFilter, RuleFlags, RuleMessage,
+        RuleSyscalls, RuleUnknownField,
     },
     status::{
         AuditFailureAction, AuditFeatureBitmap, AuditState, AuditStatus,
@@ -26,6 +27,10 @@ fn public_module_paths_are_available() {
         ),
         RuleFieldEntry::new(
             RuleField::SaddrFam(AuditAddressFamily::Inet),
+            RuleFieldFlags::Equal,
+        ),
+        RuleFieldEntry::new(
+            RuleField::Filetype(AuditFileType::Directory),
             RuleFieldFlags::Equal,
         ),
         RuleFieldEntry::new(

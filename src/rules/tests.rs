@@ -8,9 +8,9 @@ use zerocopy::{FromBytes, IntoBytes};
 use crate::rules::{
     buffer::{RuleMessageBuffer, RULE_BUF_MIN_LEN},
     field::MAX_FIELDS,
-    AuditAddressFamily, AuditArch, AuditFieldCompare, AuditPermissions,
-    RuleAction, RuleField, RuleFieldEntry, RuleFieldFlags, RuleFilter,
-    RuleFlags, RuleMessage, RuleSyscalls, RuleUnknownField,
+    AuditAddressFamily, AuditArch, AuditFieldCompare, AuditFileType,
+    AuditPermissions, RuleAction, RuleField, RuleFieldEntry, RuleFieldFlags,
+    RuleFilter, RuleFlags, RuleMessage, RuleSyscalls, RuleUnknownField,
 };
 
 fn all_permissions() -> AuditPermissions {
@@ -775,7 +775,10 @@ fn big_rule() -> RuleMessage {
                 RuleField::Perm(all_permissions()),
                 RuleFieldFlags::Equal,
             ),
-            RuleFieldEntry::new(RuleField::Filetype(19), RuleFieldFlags::Equal),
+            RuleFieldEntry::new(
+                RuleField::Filetype(AuditFileType::Other(19)),
+                RuleFieldFlags::Equal,
+            ),
             RuleFieldEntry::new(RuleField::ObjUid(20), RuleFieldFlags::Equal),
             RuleFieldEntry::new(RuleField::ObjGid(21), RuleFieldFlags::Equal),
             RuleFieldEntry::new(
