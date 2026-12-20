@@ -3,6 +3,8 @@
 use bitflags::bitflags;
 use netlink_packet_core::DecodeError;
 
+use crate::rules::AuditArch;
+
 pub(crate) const MAX_FIELDS: usize = 64;
 
 const AUDIT_PID: u32 = 0;
@@ -189,7 +191,7 @@ pub enum RuleField {
     Fsgid(u32),
     Loginuid(u32),
     Pers(u32),
-    Arch(u32),
+    Arch(AuditArch),
     Msgtype(u32),
     Ppid(u32),
     LoginuidSet(bool),
@@ -381,12 +383,13 @@ impl RuleField {
         match self {
             Pid(value) | Uid(value) | Euid(value) | Suid(value)
             | Fsuid(value) | Gid(value) | Egid(value) | Sgid(value)
-            | Fsgid(value) | Loginuid(value) | Pers(value) | Arch(value)
-            | Msgtype(value) | Ppid(value) | Sessionid(value)
-            | Fstype(value) | Devmajor(value) | Devminor(value)
-            | Inode(value) | Filetype(value) | ObjUid(value)
-            | ObjGid(value) | SaddrFam(value) | Arg0(value) | Arg1(value)
-            | Arg2(value) | Arg3(value) => *value,
+            | Fsgid(value) | Loginuid(value) | Pers(value) | Msgtype(value)
+            | Ppid(value) | Sessionid(value) | Fstype(value)
+            | Devmajor(value) | Devminor(value) | Inode(value)
+            | Filetype(value) | ObjUid(value) | ObjGid(value)
+            | SaddrFam(value) | Arg0(value) | Arg1(value) | Arg2(value)
+            | Arg3(value) => *value,
+            Arch(value) => u32::from(*value),
             LoginuidSet(value) => u32::from(*value),
             Exit(value) => *value as u32,
             Success(value) => u32::from(*value),
@@ -451,7 +454,7 @@ impl RuleField {
             AUDIT_FSGID => Fsgid(value),
             AUDIT_LOGINUID => Loginuid(value),
             AUDIT_PERS => Pers(value),
-            AUDIT_ARCH => Arch(value),
+            AUDIT_ARCH => Arch(value.into()),
             AUDIT_MSGTYPE => Msgtype(value),
             AUDIT_PPID => Ppid(value),
             AUDIT_LOGINUID_SET => LoginuidSet(value != 0),

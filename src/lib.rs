@@ -22,9 +22,9 @@ pub mod status;
 pub use self::event::AuditEventType;
 pub use self::message::AuditMessage;
 pub use self::rules::{
-    AuditFieldCompare, AuditPermissions, RuleAction, RuleField, RuleFieldEntry,
-    RuleFieldFlags, RuleFields, RuleFilter, RuleFlags, RuleMessage,
-    RuleSyscalls, RuleSyscallsIter, RuleUnknownField,
+    AuditArch, AuditFieldCompare, AuditPermissions, RuleAction, RuleField,
+    RuleFieldEntry, RuleFieldFlags, RuleFields, RuleFilter, RuleFlags,
+    RuleMessage, RuleSyscalls, RuleSyscallsIter, RuleUnknownField,
 };
 pub use self::status::{
     AuditFailureAction, AuditFeatureBitmap, AuditState, AuditStatus,
