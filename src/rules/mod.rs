@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 mod action;
+mod arch;
 mod buffer;
 mod field;
 mod flags;
@@ -11,6 +12,7 @@ mod syscalls;
 mod tests;
 
 pub use self::action::RuleAction;
+pub use self::arch::AuditArch;
 pub use self::field::{
     AuditFieldCompare, AuditPermissions, RuleField, RuleFieldFlags,
     RuleUnknownField,

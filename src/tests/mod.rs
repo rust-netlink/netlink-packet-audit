@@ -8,8 +8,8 @@
 use netlink_packet_core::NetlinkHeader;
 
 use crate::rules::{
-    RuleAction, RuleField, RuleFieldEntry, RuleFieldFlags, RuleFilter,
-    RuleFlags, RuleMessage, RuleSyscalls,
+    AuditArch, RuleAction, RuleField, RuleFieldEntry, RuleFieldFlags,
+    RuleFilter, RuleFlags, RuleMessage, RuleSyscalls,
 };
 
 mod events;
@@ -38,7 +38,7 @@ fn rule_m3() -> RuleMessage {
         action: RuleAction::Always,
         fields: vec![
             RuleFieldEntry::new(
-                RuleField::Arch(0xC000_003E),
+                RuleField::Arch(AuditArch::X86_64),
                 RuleFieldFlags::Equal,
             ),
             RuleFieldEntry::new(

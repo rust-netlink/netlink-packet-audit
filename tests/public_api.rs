@@ -3,7 +3,7 @@
 use netlink_packet_audit::{
     event::AuditEventType,
     rules::{
-        AuditFieldCompare, AuditPermissions, RuleAction, RuleField,
+        AuditArch, AuditFieldCompare, AuditPermissions, RuleAction, RuleField,
         RuleFieldEntry, RuleFieldFlags, RuleFields, RuleFilter, RuleFlags,
         RuleMessage, RuleSyscalls, RuleUnknownField,
     },
@@ -20,6 +20,10 @@ fn public_module_paths_are_available() {
     rule.flags = RuleFlags::new(RuleFilter::Exit, false);
     rule.action = RuleAction::Always;
     rule.fields = vec![
+        RuleFieldEntry::new(
+            RuleField::Arch(AuditArch::X86_64),
+            RuleFieldFlags::Equal,
+        ),
         RuleFieldEntry::new(
             RuleField::Perm(AuditPermissions::Read | AuditPermissions::Write),
             RuleFieldFlags::Equal,

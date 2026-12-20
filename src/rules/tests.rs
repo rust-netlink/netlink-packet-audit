@@ -8,12 +8,10 @@ use zerocopy::{FromBytes, IntoBytes};
 use crate::rules::{
     buffer::{RuleMessageBuffer, RULE_BUF_MIN_LEN},
     field::MAX_FIELDS,
-    AuditFieldCompare, AuditPermissions, RuleAction, RuleField, RuleFieldEntry,
-    RuleFieldFlags, RuleFilter, RuleFlags, RuleMessage, RuleSyscalls,
-    RuleUnknownField,
+    AuditArch, AuditFieldCompare, AuditPermissions, RuleAction, RuleField,
+    RuleFieldEntry, RuleFieldFlags, RuleFilter, RuleFlags, RuleMessage,
+    RuleSyscalls, RuleUnknownField,
 };
-
-const AUDIT_ARCH_X86_64: u32 = 0xC000_003E;
 
 fn all_permissions() -> AuditPermissions {
     AuditPermissions::Execute
@@ -78,7 +76,7 @@ fn saddr_fam_rule_round_trip() {
     rule.action = RuleAction::Always;
     rule.fields = vec![
         RuleFieldEntry::new(
-            RuleField::Arch(AUDIT_ARCH_X86_64),
+            RuleField::Arch(AuditArch::X86_64),
             RuleFieldFlags::Equal,
         ),
         RuleFieldEntry::new(RuleField::SaddrFam(2), RuleFieldFlags::Equal),
@@ -750,7 +748,7 @@ fn big_rule() -> RuleMessage {
             RuleFieldEntry::new(RuleField::Loginuid(10), RuleFieldFlags::Equal),
             RuleFieldEntry::new(RuleField::Pers(11), RuleFieldFlags::Equal),
             RuleFieldEntry::new(
-                RuleField::Arch(0xC000_003E),
+                RuleField::Arch(AuditArch::X86_64),
                 RuleFieldFlags::Equal,
             ),
             RuleFieldEntry::new(RuleField::Ppid(12), RuleFieldFlags::Equal),
@@ -948,7 +946,7 @@ fn m3() -> RuleMessage {
         action: RuleAction::Always,
         fields: vec![
             RuleFieldEntry::new(
-                RuleField::Arch(AUDIT_ARCH_X86_64),
+                RuleField::Arch(AuditArch::X86_64),
                 RuleFieldFlags::Equal,
             ),
             RuleFieldEntry::new(
@@ -1072,7 +1070,7 @@ fn decode_typed_rule_fields_from_capture() {
         parsed.fields,
         vec![
             RuleFieldEntry::new(
-                RuleField::Arch(AUDIT_ARCH_X86_64),
+                RuleField::Arch(AuditArch::X86_64),
                 RuleFieldFlags::Equal
             ),
             RuleFieldEntry::new(RuleField::Exit(-13), RuleFieldFlags::Equal),
