@@ -23,4 +23,8 @@ pub use self::field::{
 pub use self::file_type::AuditFileType;
 pub use self::flags::{RuleFilter, RuleFlags};
 pub use self::rule::{RuleFieldEntry, RuleFields, RuleMessage};
-pub use self::syscalls::{RuleSyscalls, RuleSyscallsIter};
+pub use self::syscalls::RuleSyscalls;
+// Keep the iterator type nameable for `IntoIterator`, but hide it from the
+// documented API since callers should use the iterator traits.
+#[doc(hidden)]
+pub use self::syscalls::RuleSyscallsIter;

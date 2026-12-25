@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+use std::borrow::Borrow;
+
 use netlink_packet_core::{parse_u32, DecodeError};
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -86,9 +88,6 @@ impl RuleSyscalls {
     }
 }
 
-// FIXME: There is a LOT of copy paste for those iterator implementations...
-// This feels wrong but I could not figure out how to avoid it :(
-
 #[non_exhaustive]
 pub struct RuleSyscallsIter<T> {
     index: u32,
@@ -107,13 +106,14 @@ impl IntoIterator for RuleSyscalls {
     }
 }
 
-impl Iterator for RuleSyscallsIter<RuleSyscalls> {
+impl<T: Borrow<RuleSyscalls>> Iterator for RuleSyscallsIter<T> {
     type Item = u32;
+
     fn next(&mut self) -> Option<Self::Item> {
         while self.index < BITMASK_BIT_LEN {
             let index = self.index;
             self.index += 1;
-            if self.syscalls.has(index) {
+            if self.syscalls.borrow().has(index) {
                 return Some(index);
             }
         }
@@ -133,46 +133,6 @@ impl<'a> IntoIterator for &'a RuleSyscalls {
     }
 }
 
-impl Iterator for RuleSyscallsIter<&RuleSyscalls> {
-    type Item = u32;
-    fn next(&mut self) -> Option<Self::Item> {
-        while self.index < BITMASK_BIT_LEN {
-            let index = self.index;
-            self.index += 1;
-            if self.syscalls.has(index) {
-                return Some(index);
-            }
-        }
-        None
-    }
-}
-
-impl<'a> IntoIterator for &'a mut RuleSyscalls {
-    type Item = u32;
-    type IntoIter = RuleSyscallsIter<&'a mut RuleSyscalls>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        RuleSyscallsIter {
-            index: 0,
-            syscalls: self,
-        }
-    }
-}
-
-impl Iterator for RuleSyscallsIter<&mut RuleSyscalls> {
-    type Item = u32;
-    fn next(&mut self) -> Option<Self::Item> {
-        while self.index < BITMASK_BIT_LEN {
-            let index = self.index;
-            self.index += 1;
-            if self.syscalls.has(index) {
-                return Some(index);
-            }
-        }
-        None
-    }
-}
-
 #[cfg(test)]
 mod test {
     use super::*;
@@ -185,6 +145,8 @@ mod test {
         let s: Vec<u8> = vec![0; BITMASK_BYTE_LEN];
         let syscalls = RuleSyscalls::from_slice(&s[..]).unwrap();
         assert_eq!(syscalls.0, vec![0; BITMASK_SIZE]);
+
+        assert!(RuleSyscalls::from_slice(&[0; BITMASK_BYTE_LEN - 1]).is_err());
     }
 
     #[test]
@@ -210,6 +172,13 @@ mod test {
         let syscalls = RuleSyscalls::from_slice(&s[..]).unwrap();
         let mut iter = syscalls.into_iter();
         assert!(iter.next().is_none());
+    }
+
+    #[test]
+    fn test_iter_shared() {
+        let mut syscalls = RuleSyscalls::new_zeroed();
+        syscalls.set(3).set(130);
+        assert_eq!((&syscalls).into_iter().collect::<Vec<_>>(), vec![3, 130]);
     }
 
     #[test]
