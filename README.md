@@ -47,3 +47,8 @@ Make sure auditing is enabled (`auditctl -e 1`) and run as root with
 `CAP_AUDIT_READ`. Captured packets can be used directly in unit tests: strip
 the 16-byte netlink header for payload-level parsing, or keep it for a full
 `NetlinkMessage` round trip.
+
+Kernel-to-auditd unicast records may have a non-standard `nlmsg_len` field
+that excludes the 16-byte netlink header. Callers receiving those records must
+replace `nlmsg_len` with the datagram length before passing the buffer to
+`NetlinkMessage::deserialize`.
