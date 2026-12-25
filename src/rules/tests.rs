@@ -478,6 +478,40 @@ fn invalid_utf8_rule_string_round_trip() {
 }
 
 #[test]
+#[cfg(not(target_endian = "big"))]
+fn noncanonical_boolean_rule_field_uses_raw_fallback() {
+    // The kernel accepts any nonzero AUDIT_SUCCESS value and returns it
+    // unchanged in AUDIT_LIST_RULES replies. `Success(bool)` cannot preserve
+    // values above 1, so keep the complete rule payload instead of
+    // rewriting it on emit. Verified on the `dev` host with success=2.
+    let (fields, mut values, field_flags, syscalls, flags, action) =
+        captured_rule_header();
+    values[3] = 2;
+    let filterkey_value = values[4] as usize;
+    let filterkey = &TYPED_RULE_PAYLOAD
+        [RULE_BUF_MIN_LEN..RULE_BUF_MIN_LEN + filterkey_value];
+    let payload = rule_payload(
+        5,
+        flags,
+        action,
+        syscalls,
+        fields,
+        values,
+        field_flags,
+        filterkey,
+    );
+
+    let parsed = RuleMessage::parse(&payload).unwrap();
+    assert!(parsed.is_opaque());
+    assert!(parsed.fields.is_empty());
+    assert_eq!(parsed.raw(), Some(payload.as_slice()));
+
+    let mut emitted = Vec::new();
+    parsed.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, payload);
+}
+
+#[test]
 fn rule_field_typed_values_round_trip() {
     let mut rule = RuleMessage::new();
     rule.flags = RuleFlags::new(RuleFilter::Exit, false);

@@ -444,6 +444,14 @@ impl RuleField {
         }
     }
 
+    /// Return whether `value` can be re-emitted exactly by the typed field.
+    pub(crate) fn is_lossless_value(kind: u32, value: u32) -> bool {
+        match kind {
+            AUDIT_LOGINUID_SET | AUDIT_SUCCESS => value <= 1,
+            _ => true,
+        }
+    }
+
     pub(crate) fn is_string_kind(kind: u32) -> bool {
         matches!(
             kind,
