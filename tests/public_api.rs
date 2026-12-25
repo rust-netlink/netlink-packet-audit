@@ -14,6 +14,7 @@ use netlink_packet_audit::{
     },
     AuditMessage, DefaultMessage,
 };
+use netlink_packet_core::Parseable;
 
 #[test]
 fn public_module_paths_are_available() {
@@ -49,6 +50,13 @@ fn public_module_paths_are_available() {
     assert_eq!((&syscalls).into_iter().count(), 0);
     assert_eq!(syscalls.into_iter().count(), 0);
     assert!(RuleSyscalls::from_slice(&[0u8; 64 * 4 - 1]).is_err());
+    assert_eq!(
+        <RuleSyscalls as Parseable<[u8]>>::parse(&[0u8; 64 * 4]).unwrap(),
+        RuleSyscalls::new_zeroed()
+    );
+    assert!(
+        <RuleSyscalls as Parseable<[u8]>>::parse(&[0u8; 64 * 4 - 1]).is_err()
+    );
 
     let opaque_rule = RuleMessage::from_raw(vec![0xaa, 0xbb]);
     assert!(opaque_rule.is_opaque());

@@ -1,13 +1,7 @@
 # Remaining audit release work
 
 No open API decisions remain after the 1.0.0 API cleanups. The items below
-are additive API work or release follow-ups.
-
-## API additions
-
-- Consider adding `TryFrom<&[u8]>` (or a `Parseable<[u8]>` implementation) for
-  `RuleSyscalls` in addition to `from_slice`. This is an additive API change
-  and was left out of the 1.0 cleanup.
+are release follow-ups.
 
 ## Verification and release
 

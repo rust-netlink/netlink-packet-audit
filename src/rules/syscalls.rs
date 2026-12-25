@@ -2,7 +2,7 @@
 
 use std::borrow::Borrow;
 
-use netlink_packet_core::{parse_u32, DecodeError};
+use netlink_packet_core::{parse_u32, DecodeError, Parseable};
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[non_exhaustive]
@@ -12,9 +12,8 @@ pub(crate) const BITMASK_SIZE: usize = 64;
 const BITMASK_BYTE_LEN: usize = BITMASK_SIZE * 4;
 const BITMASK_BIT_LEN: u32 = BITMASK_SIZE as u32 * 32;
 
-impl RuleSyscalls {
-    /// Parse the native-endian syscall bitmask payload.
-    pub fn from_slice(slice: &[u8]) -> Result<Self, DecodeError> {
+impl Parseable<[u8]> for RuleSyscalls {
+    fn parse(slice: &[u8]) -> Result<Self, DecodeError> {
         if slice.len() != BITMASK_BYTE_LEN {
             return Err(DecodeError::from(format!(
                 "invalid bitmask size: expected {} bytes got {}",
@@ -27,6 +26,13 @@ impl RuleSyscalls {
             *word = parse_u32(chunk)?;
         }
         Ok(mask)
+    }
+}
+
+impl RuleSyscalls {
+    /// Parse the native-endian syscall bitmask payload.
+    pub fn from_slice(slice: &[u8]) -> Result<Self, DecodeError> {
+        <Self as Parseable<[u8]>>::parse(slice)
     }
 
     pub fn new_zeroed() -> Self {

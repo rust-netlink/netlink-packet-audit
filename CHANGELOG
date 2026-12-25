@@ -30,6 +30,7 @@
    fields when unambiguous, with a byte-exact opaque rule fallback.
  - Add `RuleField::SaddrFam`, unknown-field accessors, and lossless
    round-trip support for non-UTF-8 string fields.
+ - Implement `Parseable<[u8]>` for `RuleSyscalls`.
  - Add capture-based tests for real `NETLINK_AUDIT` rule, status, event, and
    syscall-mask traffic, plus public module-path coverage.
 
