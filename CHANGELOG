@@ -26,6 +26,8 @@
 ### New features
  - Model the full kernel audit event range `1300..=2099` with named
    `AuditEventType` variants and `Unknown` fallback.
+ - Model binary `AUDIT_REPLACE` messages with the typed
+   `AuditMessage::Replace` variant.
  - Preserve unknown audit rule fields, including string-valued unknown
    fields when unambiguous, with a byte-exact opaque rule fallback.
  - Add `RuleField::SaddrFam`, unknown-field accessors, and lossless
@@ -41,6 +43,10 @@
    parse syscall masks in native endianness.
  - Reject malformed or truncated rule and status buffers instead of
    panicking or silently dropping data.
+ - Accept empty and short `AUDIT_SET` status payloads by zero-extending them
+   like the kernel instead of rejecting them.
+ - Preserve noncanonical boolean rule field values through the opaque rule
+   fallback instead of rewriting them when emitting.
 
 ## [0.7.1] - 2026-11-03
 ### Breaking changes
