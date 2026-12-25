@@ -14,7 +14,6 @@ release.
 
 ## Release tasks
 
-- Bump `Cargo.toml` from `0.7.1` to the intended release version.
 - Update `netlink-sys` and `audit` dependents for the new value types and
   module paths.
 - Remove `#![allow(uncommon_codepoints)]` from `src/lib.rs` after the rustc
