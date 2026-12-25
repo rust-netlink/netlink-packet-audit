@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 
-use netlink_packet_core::{Emitable, NetlinkMessage, NetlinkPayload};
+use netlink_packet_core::{
+    Emitable, NetlinkMessage, NetlinkPayload, Parseable,
+};
 
-use crate::AuditMessage;
+use crate::{rules::RuleSyscalls, AuditMessage};
 
 use super::{header, rule_m3};
 
@@ -40,6 +42,12 @@ fn test_captured_syscalls_iteration() {
     assert_eq!(
         rule.syscalls.clone().into_iter().collect::<Vec<_>>(),
         expected
+    );
+
+    let mask = &SYSCALL_RULES_REPLY_BYTES[28..28 + 64 * 4];
+    assert_eq!(
+        <RuleSyscalls as Parseable<[u8]>>::parse(mask).unwrap(),
+        rule.syscalls
     );
 }
 
