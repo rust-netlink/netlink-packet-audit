@@ -14,10 +14,7 @@ release.
 
 ## Release tasks
 
-- Update `netlink-sys` and `audit` dependents for the new value types and
-  module paths.
-- Remove `#![allow(uncommon_codepoints)]` from `src/lib.rs` after the rustc
-  nightly false positive is fixed.
+Remaining release follow-ups are tracked in [`TODO.md`](TODO.md).
 
 ## Capture notes
 
