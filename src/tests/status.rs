@@ -60,6 +60,43 @@ fn test_set_status_request() {
 }
 
 #[test]
+fn test_short_set_status_request() {
+    let mut status = StatusMessage::new();
+    status.mask = AuditStatus::BacklogLimit;
+    status.failure = AuditFailureAction::Printk;
+    status.backlog_limit = 64;
+
+    let expected = NetlinkMessage::new(
+        header(40, 1001, 5, 2),
+        NetlinkPayload::from(AuditMessage::SetStatus(status)),
+    );
+
+    assert_eq!(
+        NetlinkMessage::<AuditMessage>::deserialize(SHORT_SET_REQUEST_BYTES)
+            .unwrap(),
+        expected
+    );
+
+    let mut buffer = Vec::new();
+    expected.emit(&mut buffer).unwrap();
+    assert_eq!(buffer.len(), 60);
+}
+
+#[test]
+fn test_empty_set_status_request() {
+    let expected = NetlinkMessage::new(
+        header(16, 1001, 5, 3),
+        NetlinkPayload::from(AuditMessage::SetStatus(StatusMessage::new())),
+    );
+
+    assert_eq!(
+        NetlinkMessage::<AuditMessage>::deserialize(EMPTY_SET_REQUEST_BYTES)
+            .unwrap(),
+        expected
+    );
+}
+
+#[test]
 fn test_get_status_request() {
     let expected = NetlinkMessage::new(
         header(16, 1000, 1, 0x1122_3345),
@@ -91,6 +128,21 @@ const SET_REQUEST_BYTES: [u8; 60] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+];
+// Short and empty `AUDIT_SET` requests accepted by the kernel on the `dev`
+// host (ACK success). `audit_receive_msg()` copies at most
+// `sizeof(struct audit_status)` bytes into a zeroed struct.
+const SHORT_SET_REQUEST_BYTES: [u8; 40] = [
+    // len = 40
+    0x28, 0x00, 0x00, 0x00, 0xe9, 0x03, 0x05, 0x00, 0x02, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x40, 0x00, 0x00, 0x00,
+];
+const EMPTY_SET_REQUEST_BYTES: [u8; 16] = [
+    // len = 16
+    0x10, 0x00, 0x00, 0x00, 0xe9, 0x03, 0x05, 0x00, 0x03, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
 ];
 const GET_REQUEST_BYTES: [u8; 16] = [
     // len = 16

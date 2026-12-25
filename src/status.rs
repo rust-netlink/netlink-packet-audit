@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+use std::mem::size_of;
+
 use bitflags::bitflags;
 use netlink_packet_core::{
     DecodeError, EmitWriter, Emitable, EncodeError, Parseable,
@@ -126,7 +128,7 @@ bitflags! {
     }
 }
 
-const STATUS_MESSAGE_LEN: usize = 44;
+const STATUS_MESSAGE_LEN: usize = size_of::<StatusMessageBuffer>();
 
 #[derive(
     Debug,
@@ -188,6 +190,18 @@ impl StatusMessage {
 
     pub fn parse(payload: &[u8]) -> Result<Self, DecodeError> {
         <Self as Parseable<[u8]>>::parse(payload)
+    }
+
+    /// Parse an `AUDIT_SET` payload the way the kernel does.
+    ///
+    /// `audit_receive_msg()` zero-initializes a `struct audit_status` and
+    /// copies at most `sizeof(struct audit_status)` bytes from the request,
+    /// so shorter payloads are valid and trailing bytes are ignored.
+    pub(crate) fn parse_audit_set(payload: &[u8]) -> Result<Self, DecodeError> {
+        let mut buffer = [0u8; STATUS_MESSAGE_LEN];
+        let copy_len = payload.len().min(STATUS_MESSAGE_LEN);
+        buffer[..copy_len].copy_from_slice(&payload[..copy_len]);
+        Self::parse(&buffer)
     }
 }
 
@@ -259,6 +273,12 @@ mod tests {
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7f, 0x00, 0x00, 0x00,
         0x60, 0xea, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     ];
+
+    #[test]
+    fn status_message_layout_matches_kernel() {
+        // sizeof(struct audit_status) in include/uapi/linux/audit.h
+        assert_eq!(STATUS_MESSAGE_LEN, 44);
+    }
 
     #[test]
     #[cfg(not(target_endian = "big"))]

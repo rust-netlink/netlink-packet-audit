@@ -134,7 +134,7 @@ impl ParseableParametrized<[u8], u16> for AuditMessage {
                     .context("failed to parse AUDIT_GET message")?,
             )),
             AUDIT_SET => SetStatus(
-                StatusMessage::parse(buf)
+                StatusMessage::parse_audit_set(buf)
                     .context("failed to parse AUDIT_SET message")?,
             ),
             AUDIT_ADD_RULE => AddRule(
