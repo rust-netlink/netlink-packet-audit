@@ -25,7 +25,7 @@ pub use self::rules::{
     AuditAddressFamily, AuditArch, AuditFieldCompare, AuditFileType,
     AuditPermissions, RuleAction, RuleField, RuleFieldEntry, RuleFieldFlags,
     RuleFields, RuleFilter, RuleFlags, RuleMessage, RuleSyscalls,
-    RuleSyscallsIter, RuleUnknownField,
+    RuleUnknownField,
 };
 pub use self::status::{
     AuditFailureAction, AuditFeatureBitmap, AuditState, AuditStatus,

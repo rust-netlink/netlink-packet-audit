@@ -6,16 +6,7 @@ release.
 
 ## API decisions
 
-4. **Narrow the `RuleSyscalls` iteration API**
-
-   `RuleSyscallsIter` is still re-exported from the crate root and remains
-   part of the public API. The mutable-reference `IntoIterator` implementation
-   does not mutate the bitmask. Consider hiding the concrete iterator type
-   from the root API, removing the mutable-reference iterator, and adding
-   `TryFrom<&[u8]>` for `RuleSyscalls` in addition to the existing
-   `from_slice` constructor.
-
-5. **Preserve non-UTF-8 rule string fields (resolved)**
+4. **Preserve non-UTF-8 rule string fields (resolved)**
 
    Known string fields keep valid UTF-8 in their regular `String` variants and
    preserve invalid UTF-8 bytes in corresponding `*Raw` variants. This keeps
@@ -42,4 +33,11 @@ rule-field test was captured on `dev` with this temporary rule:
 ```text
 auditctl -a always,exit -F arch=b64 -F exit=-13 -F perm=rwxa \
     -F success=0 -k netlink-audit-test
+```
+
+The syscall-iteration test was captured on `dev` with:
+
+```text
+auditctl -a always,exit -F arch=b64 -S openat -S close -S personality \
+    -F key=netlink-audit-syscalls
 ```

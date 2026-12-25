@@ -45,6 +45,11 @@ fn public_module_paths_are_available() {
     rule.syscalls = RuleSyscalls::new_zeroed();
     assert_eq!(u32::from(rule.flags), 4);
 
+    let syscalls = RuleSyscalls::from_slice(&[0u8; 64 * 4]).unwrap();
+    assert_eq!((&syscalls).into_iter().count(), 0);
+    assert_eq!(syscalls.into_iter().count(), 0);
+    assert!(RuleSyscalls::from_slice(&[0u8; 64 * 4 - 1]).is_err());
+
     let opaque_rule = RuleMessage::from_raw(vec![0xaa, 0xbb]);
     assert!(opaque_rule.is_opaque());
     assert_eq!(opaque_rule.raw(), Some(&[0xaa, 0xbb][..]));
