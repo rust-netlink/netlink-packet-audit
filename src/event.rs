@@ -33,7 +33,7 @@ const AUDIT_NETFILTER_CFG: u16 = 1325;
 const AUDIT_SECCOMP: u16 = 1326;
 const AUDIT_PROCTITLE: u16 = 1327;
 const AUDIT_FEATURE_CHANGE: u16 = 1328;
-const AUDIT_REPLACE: u16 = 1329;
+pub(crate) const AUDIT_REPLACE: u16 = 1329;
 const AUDIT_KERN_MODULE: u16 = 1330;
 const AUDIT_FANOTIFY: u16 = 1331;
 const AUDIT_TIME_INJOFFSET: u16 = 1332;
@@ -126,6 +126,7 @@ pub enum AuditEventType {
     Seccomp,
     Proctitle,
     FeatureChange,
+    /// Kernel auditd replacement probe with a binary `pid_t` payload.
     Replace,
     KernModule,
     Fanotify,

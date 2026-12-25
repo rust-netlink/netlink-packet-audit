@@ -89,6 +89,10 @@ fn public_module_paths_are_available() {
     assert!(event.is_event());
     assert_eq!(event.message_type(), 1423);
 
+    let replace = AuditMessage::Replace(46637);
+    assert!(replace.is_replace());
+    assert_eq!(replace.message_type(), 1329);
+
     let message = AuditMessage::Other(DefaultMessage::new(1100, vec![]));
     assert!(matches!(message, AuditMessage::Other(_)));
 }

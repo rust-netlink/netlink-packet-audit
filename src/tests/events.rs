@@ -50,6 +50,51 @@ fn test_event_path() {
 }
 
 #[test]
+#[cfg(not(target_endian = "big"))]
+fn test_event_replace_binary_pid() {
+    let expected = NetlinkMessage::new(
+        header(20, 1329, 0, 0),
+        NetlinkPayload::from(AuditMessage::Replace(46637)),
+    );
+
+    assert_eq!(
+        NetlinkMessage::<AuditMessage>::deserialize(REPLACE_BYTES).unwrap(),
+        expected
+    );
+
+    let mut buffer = Vec::new();
+    expected.emit(&mut buffer).unwrap();
+    assert_eq!(buffer.as_slice(), &REPLACE_BYTES[..]);
+
+    let NetlinkPayload::InnerMessage(message) = &expected.payload else {
+        panic!("expected an audit inner message");
+    };
+    assert!(message.is_replace());
+    assert_eq!(message.message_type(), 1329);
+}
+
+#[test]
+fn test_replace_message_round_trip() {
+    let pid: i32 = 12345;
+    let payload = pid.to_ne_bytes();
+    let message = AuditMessage::parse_with_param(&payload, 1329).unwrap();
+    assert_eq!(message, AuditMessage::Replace(pid));
+    assert!(message.is_replace());
+    assert_eq!(message.message_type(), 1329);
+
+    let mut emitted = Vec::new();
+    message.emit(&mut emitted).unwrap();
+    assert_eq!(emitted, payload);
+}
+
+#[test]
+fn test_replace_message_rejects_invalid_payload() {
+    for payload in [&[][..], &[0x01, 0x02, 0x03][..], &[0u8; 5][..]] {
+        assert!(AuditMessage::parse_with_param(payload, 1329).is_err());
+    }
+}
+
+#[test]
 fn test_event_other() {
     let expected = NetlinkMessage::new(
         header(245, 1106, 0, 0),
@@ -243,6 +288,14 @@ fn test_event_data_must_be_utf8() {
     }
 }
 
+// Real kernel unicast `AUDIT_REPLACE` message captured from a NETLINK_AUDIT
+// socket on the `dev` host while registering an auditd PID. The payload is
+// the kernel's `pid_t` (46637) in native-endian binary form, not text.
+const REPLACE_BYTES: [u8; 20] = [
+    // len = 20
+    0x14, 0x00, 0x00, 0x00, 0x31, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x2d, 0xb6, 0x00, 0x00,
+];
 const EVENT_SYSCALL_BYTES: [u8; 280] = [
     // len = 280
     0x18, 0x01, 0x00, 0x00, 0x14, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
