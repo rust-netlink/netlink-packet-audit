@@ -87,6 +87,9 @@ impl Parseable<[u8]> for RuleFields {
         for index in 0..field_count {
             let kind = fields[index];
             let value = values[index];
+            if !RuleField::is_lossless_value(kind, value) {
+                return Ok(rule.into_opaque(buf.to_vec()));
+            }
             if RuleField::is_string_kind(kind) {
                 known_string_bytes += u64::from(value);
             } else if matches!(

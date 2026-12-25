@@ -36,8 +36,9 @@ impl From<RuleFieldEntry> for (RuleField, RuleFieldFlags) {
 
 /// An audit rule message.
 ///
-/// If the kernel wire data cannot be represented safely as typed fields, the
-/// complete payload is kept as an opaque fallback. In that case
+/// If the kernel wire data cannot be represented safely as typed fields,
+/// including noncanonical values that a typed boolean field cannot preserve,
+/// the complete payload is kept as an opaque fallback. In that case
 /// [`RuleMessage::is_opaque`] returns `true`, `fields` is empty, and
 /// [`Emitable`] re-emits [`RuleMessage::raw`] unchanged.
 #[derive(Debug, PartialEq, Eq, Clone)]
