@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 
 use netlink_packet_core::{
-    parse_string, DecodeError, DefaultMessage, EmitWriter, Emitable,
+    parse_i32, parse_string, DecodeError, DefaultMessage, EmitWriter, Emitable,
     EncodeError, ErrorContext, NetlinkDeserializable, NetlinkHeader,
     NetlinkMessagePayload, Parseable, ParseableParametrized,
 };
 
 use crate::{
-    event::{is_event_message_type, AuditEventType},
+    event::{is_event_message_type, AuditEventType, AUDIT_REPLACE},
     rules::RuleMessage,
     StatusMessage,
 };
@@ -29,14 +29,20 @@ pub enum AuditMessage {
     /// A kernel-to-user audit event record.
     ///
     /// The kernel reserves audit message types `1300..=2099` for records sent
-    /// to user space. Known message types use named [`AuditEventType`]
-    /// variants, while unassigned types in this range use
+    /// to user space. Known textual message types use named
+    /// [`AuditEventType`] variants, while unassigned types in this range use
     /// [`AuditEventType::Unknown`]. The event data is the textual audit record
-    /// payload.
+    /// payload. The binary `AUDIT_REPLACE` record is represented by
+    /// [`AuditMessage::Replace`] instead.
     Event {
         event_type: AuditEventType,
         data: String,
     },
+    /// Kernel auditd replacement probe.
+    ///
+    /// The kernel sends `AUDIT_REPLACE` with the caller's `pid_t` encoded as
+    /// a native-endian 32-bit integer, not as a textual audit record.
+    Replace(i32),
     /// All other messages are preserved as opaque messages.
     ///
     /// This includes user-space and audit-daemon message ranges, unsupported
@@ -70,6 +76,10 @@ impl AuditMessage {
         matches!(self, AuditMessage::ListRules(_))
     }
 
+    pub fn is_replace(&self) -> bool {
+        matches!(self, AuditMessage::Replace(_))
+    }
+
     pub fn message_type(&self) -> u16 {
         use self::AuditMessage::*;
 
@@ -80,6 +90,7 @@ impl AuditMessage {
             AddRule(_) => AUDIT_ADD_RULE,
             DelRule(_) => AUDIT_DEL_RULE,
             Event { event_type, .. } => (*event_type).into(),
+            Replace(_) => AUDIT_REPLACE,
             Other(message) => message.message_type(),
         }
     }
@@ -98,6 +109,10 @@ impl Emitable for AuditMessage {
             ListRules(None) | GetStatus(None) => Ok(()),
             Event { data, .. } => {
                 out.extend_from_slice(data.as_bytes());
+                Ok(())
+            }
+            Replace(pid) => {
+                out.extend_from_slice(&pid.to_ne_bytes());
                 Ok(())
             }
             Other(message) => message.emit_nested(out),
@@ -135,6 +150,10 @@ impl ParseableParametrized<[u8], u16> for AuditMessage {
                 RuleMessage::parse(buf)
                     .context("failed to parse AUDIT_LIST_RULES message")?,
             )),
+            AUDIT_REPLACE => Replace(
+                parse_i32(buf)
+                    .context("failed to parse AUDIT_REPLACE message")?,
+            ),
             i if is_event_message_type(i) => {
                 let data = parse_string(buf).context(
                     "failed to parse audit event data as a valid string",
