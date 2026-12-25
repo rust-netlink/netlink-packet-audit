@@ -18,7 +18,6 @@ release.
   module paths.
 - Remove `#![allow(uncommon_codepoints)]` from `src/lib.rs` after the rustc
   nightly false positive is fixed.
-- Update `CHANGELOG` with the API breaks and new tests.
 
 ## Capture notes
 

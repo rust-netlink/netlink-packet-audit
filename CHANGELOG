@@ -1,4 +1,46 @@
 # Changelog
+## [1.0.0] - 2026-12-25
+### Breaking changes
+ - Update to `netlink-packet-core` 1.0.0 and require Rust 1.77. Remove the
+   `netlink-proto` dependency and audit codec; framing now lives in the
+   `audit` crate.
+ - Refactor the public layout around the `event`, `rules`, and `status`
+   modules, hide wire buffer types and concrete iterators, and keep root
+   re-exports for convenience.
+ - Replace raw integer fields with typed values: `AuditArch`,
+   `AuditAddressFamily`, `AuditFileType`, `AuditPermissions`,
+   `AuditFieldCompare`, typed `RuleFlags`/`RuleFilter`, `AuditStatus`,
+   `AuditState`, `AuditFailureAction`, and `AuditEventType`.
+ - Use `RuleFieldEntry` to keep field comparison flags separate from values,
+   use named fields for events and unknown rule fields, and alias
+   `RuleMessage` to `RuleFields`.
+ - Preserve invalid UTF-8 string rule fields in corresponding `*Raw`
+   variants; reject invalid UTF-8 instead of lossily replacing it.
+ - Preserve opaque unknown audit messages as `DefaultMessage` payloads with
+   their raw bytes and message type.
+ - Return errors for oversized rule field lists and string fields instead of
+   silently truncating them.
+ - Remove the mutable-reference `IntoIterator` implementation for
+   `RuleSyscalls`.
+
+### New features
+ - Model the full kernel audit event range `1300..=2099` with named
+   `AuditEventType` variants and `Unknown` fallback.
+ - Preserve unknown audit rule fields, including string-valued unknown
+   fields when unambiguous, with a byte-exact opaque rule fallback.
+ - Add `RuleField::SaddrFam`, unknown-field accessors, and lossless
+   round-trip support for non-UTF-8 string fields.
+ - Add capture-based tests for real `NETLINK_AUDIT` rule, status, event, and
+   syscall-mask traffic, plus public module-path coverage.
+
+### Bug fixes
+ - Correct `RuleFlags` io_uring exit and prepend handling, and add
+   `AUDIT_SADDR_FAM` rule field decoding.
+ - Ignore out-of-range syscall bitmask operations instead of panicking, and
+   parse syscall masks in native endianness.
+ - Reject malformed or truncated rule and status buffers instead of
+   panicking or silently dropping data.
+
 ## [0.7.1] - 2026-11-03
 ### Breaking changes
  - N/A
