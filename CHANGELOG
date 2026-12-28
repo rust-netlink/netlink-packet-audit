@@ -1,52 +1,59 @@
 # Changelog
-## [1.0.0] - 2026-12-25
+## [1.0.0-rc1] - 2026-12-28
 ### Breaking changes
  - Update to `netlink-packet-core` 1.0.0 and require Rust 1.77. Remove the
    `netlink-proto` dependency and audit codec; framing now lives in the
-   `audit` crate.
+   `audit` crate. (34be1ac, 2708f9d, b823eac, f28f378)
  - Refactor the public layout around the `event`, `rules`, and `status`
    modules, hide wire buffer types and concrete iterators, and keep root
-   re-exports for convenience.
+   re-exports for convenience. (a339905, 5a7e1c9, 2e70a10, 122e172, a4dfdb4)
  - Replace raw integer fields with typed values: `AuditArch`,
    `AuditAddressFamily`, `AuditFileType`, `AuditPermissions`,
    `AuditFieldCompare`, typed `RuleFlags`/`RuleFilter`, `AuditStatus`,
    `AuditState`, `AuditFailureAction`, and `AuditEventType`.
+   (3ff482d, 5a7e1c9, bfb1971, 289c72f, cf78afa, ee866dc, 79276ce, 78de14f,
+   8766601)
  - Use `RuleFieldEntry` to keep field comparison flags separate from values,
    use named fields for events and unknown rule fields, and alias
-   `RuleMessage` to `RuleFields`.
+   `RuleMessage` to `RuleFields`. (3e2b231, bff859a)
  - Preserve invalid UTF-8 string rule fields in corresponding `*Raw`
    variants; reject invalid UTF-8 instead of lossily replacing it.
+   (34d93ce, 4124d52)
  - Preserve opaque unknown audit messages as `DefaultMessage` payloads with
-   their raw bytes and message type.
+   their raw bytes and message type. (762f0a5, b823eac)
  - Return errors for oversized rule field lists and string fields instead of
-   silently truncating them.
+   silently truncating them. (4610c4c)
  - Remove the mutable-reference `IntoIterator` implementation for
-   `RuleSyscalls`.
+   `RuleSyscalls`. (a4dfdb4)
 
 ### New features
  - Model the full kernel audit event range `1300..=2099` with named
-   `AuditEventType` variants and `Unknown` fallback.
+   `AuditEventType` variants and `Unknown` fallback. (5a7e1c9, ee866dc)
  - Model binary `AUDIT_REPLACE` messages with the typed
-   `AuditMessage::Replace` variant.
+   `AuditMessage::Replace` variant. (f9eaf8b)
  - Preserve unknown audit rule fields, including string-valued unknown
    fields when unambiguous, with a byte-exact opaque rule fallback.
+   (cefdc7a, 3e2b231)
  - Add `RuleField::SaddrFam`, unknown-field accessors, and lossless
    round-trip support for non-UTF-8 string fields.
- - Implement `Parseable<[u8]>` for `RuleSyscalls`.
+   (0777e73, 3e2b231, 4124d52)
+ - Implement `Parseable<[u8]>` for `RuleSyscalls`. (8917ddd)
  - Add capture-based tests for real `NETLINK_AUDIT` rule, status, event, and
    syscall-mask traffic, plus public module-path coverage.
+   (a339905, 122e172, 01538e6, a4dfdb4, 3e2b231, ee866dc, f9eaf8b, 85c2992,
+   8917ddd)
 
 ### Bug fixes
  - Correct `RuleFlags` io_uring exit and prepend handling, and add
-   `AUDIT_SADDR_FAM` rule field decoding.
+   `AUDIT_SADDR_FAM` rule field decoding. (0777e73, 3d713ee)
  - Ignore out-of-range syscall bitmask operations instead of panicking, and
-   parse syscall masks in native endianness.
+   parse syscall masks in native endianness. (8144cd2, e95653b, 6e8cbaf)
  - Reject malformed or truncated rule and status buffers instead of
-   panicking or silently dropping data.
+   panicking or silently dropping data. (a339905, 3e2b231)
  - Accept empty and short `AUDIT_SET` status payloads by zero-extending them
-   like the kernel instead of rejecting them.
+   like the kernel instead of rejecting them. (85c2992)
  - Preserve noncanonical boolean rule field values through the opaque rule
-   fallback instead of rewriting them when emitting.
+   fallback instead of rewriting them when emitting. (8865a0f)
 
 ## [0.7.1] - 2026-11-03
 ### Breaking changes
